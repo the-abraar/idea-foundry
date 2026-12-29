@@ -1,0 +1,18 @@
+name: Share a real run
+description: What it decided about your idea, and whether it was right
+labels: [real-run]
+body:
+  - type: textarea
+    attributes:
+      label: The idea, in a sentence
+      description: This is public. Leave out anything you want to keep to yourself.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did it decide, and was it right?
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Cost, model and number of proposals kept

@@ -1,0 +1,8 @@
+ideas/
+data/
+skills/
+.demo/
+owner.md
+node_modules/
+.DS_Store
+.claude/

@@ -1,0 +1,198 @@
+import { splitIdeas } from './split.js';
+import { esc, markdown } from './markdown.js';
+
+const $ = (id) => document.getElementById(id);
+const STAGES = [['forge', 'ProposalForge'], ['evidence', 'Evidence'], ['business', 'Business case'], ['pm', 'Product manager'], ['build', 'Build'], ['test', 'QA and UX'], ['decision', 'Decision']];
+const STATUS = { preparing: 'Preparing', queued: 'Queued', running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Failed', no_survivor: 'No proposal survived' };
+const OUTCOME = { gtm: ['done', 'Go to market'], needs_work: ['warn', 'Needs work'], kill: ['bad', 'Do not go on'], not_viable: ['bad', 'Not viable'] };
+const ICON = { done: '✓', warn: '!', bad: '×', running: '', wait: '', idle: '–' };
+
+let S = null;
+let view = null; // { id, tab, pick }
+const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const day = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const minutes = (s) => (s.startedAt ? `${Math.max(1, Math.round(((s.status === 'running' ? S.now : s.endedAt ?? s.startedAt) - s.startedAt) / 60000))} min` : '');
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const icon = (kind) => `<span class="icon ${kind}" aria-hidden="true">${ICON[kind]}</span>`;
+const cell = (kind, text, small = '') => `<div class="cell">${icon(kind)}<span>${esc(text)}${small ? `<small>${esc(small)}</small>` : ''}</span></div>`;
+
+async function api(path, body) {
+  const res = await fetch(`/api/${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+
+/** Replace HTML only when it changed, and keep keyboard focus and scroll where they were. */
+function paint(el, html) {
+  if (el.painted === html) return;
+  const focus = el.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  const scroll = [...el.querySelectorAll('.pick, .read')].map((x) => x.scrollTop);
+  el.painted = html;
+  el.innerHTML = html;
+  el.querySelectorAll('.pick, .read').forEach((x, i) => { x.scrollTop = scroll[i] ?? 0; });
+  if (focus) el.querySelector(`[data-act="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
+
+// ---- board ----
+function stageCell(idea, proposal, stage) {
+  const steps = Object.values(idea.steps).filter((s) => s.stage === stage && s.proposal === proposal?.key);
+  if (!steps.length) return proposal?.outcome === 'not_viable' ? '<span class="muted">Skipped</span>' : `${icon('wait')}<span class="sr">Not started</span>`;
+  const last = steps.at(-1), r = last.result;
+  if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : minutes(last));
+  if (last.status !== 'done') return cell('bad', last.label, last.status);
+  const label = {
+    forge: () => { const v = steps.findLast((s) => s.result?.proposals)?.result; return v ? [idea.selected ? 'done' : 'wait', idea.selected ? `${idea.proposals.length} kept of ${v.proposals.length}` : last.label, count(steps.length, 'agent')] : ['wait', last.label]; },
+    evidence: () => [r.wrong ? 'warn' : 'done', 'confirmed' in r ? `${count(r.confirmed, 'claim')} confirmed` : last.label, r.wrong ? `${r.wrong} corrected` : ''],
+    business: () => [{ yes: 'done', conditional: 'warn', no: 'bad' }[r.viable], { yes: 'Viable', conditional: 'Viable if…', no: 'Not viable' }[r.viable], r.price],
+    pm: () => [steps.length === 3 ? 'done' : 'wait', steps.length === 3 ? `${count(proposal.tasks ?? r.tasks?.length, 'task')} planned` : last.label],
+    build: () => { const n = steps.filter((s) => /^Coder \d/.test(s.label)).length, f = steps.length - n; return [r.checks_pass ? (n === proposal.tasks ? 'done' : 'wait') : 'warn', `${n} of ${proposal.tasks} tasks`, f ? count(f, 'fix round') : '']; },
+    test: () => { const q = steps.findLast((s) => s.result?.verdict)?.result, u = steps.findLast((s) => 'score' in (s.result ?? {}))?.result; return [q.verdict === 'pass' && u?.score >= 7 ? 'done' : 'warn', `QA ${q.verdict}, ${q.passed} of ${q.passed + q.failed + q.not_run}`, u ? `Usability ${u.score} of 10` : '']; },
+    decision: () => [OUTCOME[r.decision][0], OUTCOME[r.decision][1], `${Math.round(r.score)} of 100`],
+  }[stage]();
+  return cell(...label);
+}
+
+function board() {
+  if (!S.ideas.length) return '<p class="empty">Nothing here yet. Paste an idea above. It gets its own git repository, and the raw text is the first commit.</p>';
+  const rows = S.ideas.map((i) => {
+    const cost = Object.values(i.steps).reduce((a, s) => a + (s.cost ?? 0), 0);
+    const meta = `${STATUS[i.status]}${cost ? `, about $${cost.toFixed(2)} at API prices` : ''}`;
+    return `<tr class="${view?.id === i.id ? 'open' : ''}"><td><button class="link" data-act="open ${esc(i.id)}">${esc(i.title)}</button><div class="muted">${esc(meta)}</div></td><td>${stageCell(i, null, 'forge')}</td><td colspan="6"></td></tr>${
+      i.proposals.map((p, n) => `<tr class="sub"><td>${n + 1}. ${esc(p.title)}<div class="muted">${esc(p.one_line)}</div></td><td></td>${STAGES.slice(1).map(([s]) => `<td>${stageCell(i, p, s)}</td>`).join('')}</tr>`).join('')}`;
+  });
+  return `<table><thead><tr><th scope="col">Idea and ranked proposals</th>${STAGES.map(([, l]) => `<th scope="col">${l}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+}
+
+// ---- detail ----
+let loaded = {}; // files, commits, text for the open idea
+function detail(i) {
+  const active = ['running', 'queued'].includes(i.status);
+  const verdicts = i.proposals.filter((p) => p.outcome || p.error).map((p) => {
+    const d = Object.entries(i.steps).findLast(([k]) => k.startsWith(`${p.key}.decide`))?.[1].result, b = i.steps[`${p.key}.business`]?.result;
+    const [kind, words] = p.error ? ['bad', 'Failed'] : OUTCOME[p.outcome];
+    const act = p.outcome === 'not_viable' ? `<button data-act="override ${p.key}" ${active ? 'disabled' : ''}>Build it anyway</button>`
+      : p.outcome === 'needs_work' ? `<button data-act="again ${p.key}" ${active ? 'disabled' : ''}>Run another fix and test round</button>` : '';
+    return `<li>${cell(kind, `${p.title}: ${words}`, p.error ?? d?.reason ?? b?.reason)}<div class="actions">${d ? `<button data-act="file ${esc(p.dir)}/HANDOFF.md">Read the handoff</button>` : b ? `<button data-act="file ${esc(p.dir)}/HORMOZIFY.md">Read the business case</button>` : ''}${act}</div></li>`;
+  });
+  const tab = (id, label) => `<button role="tab" aria-selected="${view.tab === id}" data-act="tab ${id}">${label}</button>`;
+  return `<div class="detail-top"><div class="row"><h2 id="detail-h">${esc(i.title)}</h2><div class="actions">
+    ${active ? '<button data-act="stop">Stop</button>' : ['stopped', 'failed'].includes(i.status) ? '<button class="primary" data-act="resume">Resume from the last finished step</button>' : ''}
+    <button data-act="close">Close</button></div></div>
+    <p class="muted">${esc(STATUS[i.status])}. Repository: <code>${esc(i.path)}</code></p>
+    ${i.error ? `<p class="error">${esc(i.error)}</p>` : ''}${verdicts.length ? `<ul class="verdicts">${verdicts.join('')}</ul>` : ''}
+    <div class="tabs" role="tablist" aria-label="What to show">${tab('steps', 'Agents')}${tab('files', 'Files')}${tab('commits', 'Commits')}</div></div>${body(i)}`;
+}
+
+function body(i) {
+  if (view.tab === 'commits') return `<div class="scroll"><table class="commits"><tbody>${(loaded.commits ?? []).map((c) => `<tr><td><code>${c.hash}</code></td><td class="nowrap">${day(c.time)}</td><td>${esc(c.subject)}</td></tr>`).join('')}</tbody></table></div>`;
+  if (view.tab === 'files') {
+    let folder = null;
+    const files = (loaded.files ?? []).map((f) => {
+      const cut = f.lastIndexOf('/') + 1, head = f.slice(0, cut) === folder ? '' : `<h3>${esc(f.slice(0, cut) || 'Top folder')}</h3>`;
+      folder = f.slice(0, cut);
+      return `${head}<button data-act="file ${esc(f)}" aria-current="${view.pick === f}">${esc(f.slice(cut))}</button>`;
+    });
+    const text = loaded.text ?? '';
+    return `<div class="split"><div class="pick">${files.join('')}</div><div class="read" tabindex="0">${!view.pick ? '<p class="muted">Choose a file.</p>' : view.pick.endsWith('.md') ? `<article class="doc">${markdown(text)}</article>` : `<pre>${esc(text)}</pre>`}</div></div>`;
+  }
+  const steps = Object.entries(i.steps).map(([k, s]) => {
+    const p = i.proposals.find((x) => x.key === s.proposal);
+    const kind = { running: 'running', done: 'done' }[s.status] ?? 'bad';
+    return `<button data-act="step ${esc(k)}" aria-current="${view.pick === k}">${cell(kind, s.label, [p?.title, minutes(s), s.commits?.length ? count(s.commits.length, 'commit') : ''].filter(Boolean).join(', '))}</button>`;
+  });
+  const s = i.steps[view.pick];
+  return `<div class="split"><div class="pick">${steps.join('') || '<p class="muted">No agent has started.</p>'}</div><div class="read" tabindex="0">${s ? `${s.result?.summary ? `<p>${esc(s.result.summary)}</p><br>` : ''}${s.error ? `<p class="error">${esc(s.error)}</p><br>` : ''}<pre>${esc(loaded.text)}</pre>` : '<p class="muted">Choose an agent to see its work.</p>'}</div></div>`;
+}
+
+async function loadDetail() {
+  if (!view) return;
+  const { id, tab, pick } = view, base = `ideas/${encodeURIComponent(id)}`;
+  const next = {};
+  if (tab === 'commits') next.commits = await api(`${base}/commits`);
+  if (tab === 'files') {
+    next.files = await api(`${base}/files`);
+    if (pick) next.text = (await api(`${base}/file?path=${encodeURIComponent(pick)}`)).text;
+  }
+  if (tab === 'steps' && pick) next.text = (await api(`${base}/log?step=${encodeURIComponent(pick)}`)).text;
+  if (view?.id === id && view.tab === tab && view.pick === pick) loaded = next;
+}
+
+// ---- header and loop ----
+function header() {
+  const running = S.ideas.flatMap((i) => Object.values(i.steps).filter((s) => s.status === 'running').map((s) => `${s.label} on ${i.title}`));
+  const queued = S.ideas.filter((i) => i.status === 'queued').length;
+  const wait = S.blockedBy && `Waiting for your usage window. Continues ${day(S.blockedBy.resetsAt)}.`;
+  const now = S.settings.paused ? `Paused.${running.length ? ` Finishing: ${running.join('; ')}.` : ''}` : running.length ? `Working: ${running.join('; ')}` : wait || 'Idle';
+  $('now').textContent = now + (queued ? ` (${queued} queued)` : '');
+  $('pause').textContent = S.settings.paused ? 'Continue' : 'Pause';
+  const names = { five_hour: '5-hour usage', seven_day: '7-day usage' };
+  paint($('usage'), Object.entries(names).filter(([k]) => S.usage[k]).map(([k, n]) => {
+    const w = S.usage[k], used = w.resetsAt > S.now ? Math.round(w.used) : 0;
+    return `<label>${n}: ${used}%<meter min="0" max="100" high="${S.settings.stopAtUsage}" value="${used}"></meter></label>`;
+  }).join(''));
+  for (const el of $('settings').elements) if (el !== document.activeElement) el.value = S.settings[el.name];
+  $('parallel-row').hidden = S.settings.mode !== 'parallel';
+}
+
+function render() {
+  header();
+  paint($('board'), board());
+  const idea = view && S.ideas.find((i) => i.id === view.id);
+  $('detail').hidden = !idea;
+  if (idea) paint($('detail'), detail(idea));
+}
+
+async function refresh() {
+  try {
+    S = await api('state');
+    await loadDetail();
+    render();
+  } catch (e) { $('now').textContent = `Lost contact with the server: ${e.message}`; }
+}
+async function loop() { await refresh(); setTimeout(loop, 2000); }
+
+document.addEventListener('click', async (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  const cut = act.indexOf(' '), verb = cut < 0 ? act : act.slice(0, cut), arg = cut < 0 ? '' : act.slice(cut + 1);
+  try {
+    if (verb === 'open') {
+      const idea = S.ideas.find((i) => i.id === arg);
+      view = { id: arg, tab: 'steps', pick: Object.keys(idea.steps).at(-1) };
+    } else if (verb === 'close') view = null;
+    else if (verb === 'tab') view = { ...view, tab: arg, pick: null };
+    else if (verb === 'step') view = { ...view, pick: arg };
+    else if (verb === 'file') view = { ...view, tab: 'files', pick: arg };
+    else await api(`ideas/${encodeURIComponent(view.id)}/${verb}`, { proposal: arg });
+  } catch (err) { alert(err.message); }
+  await refresh();
+  if (verb === 'open') $('detail').scrollIntoView({ behavior: 'smooth' });
+});
+
+const ideasInBox = () => { const t = $('text').value.trim(); return $('single').checked ? (t ? [t] : []) : splitIdeas(t); };
+function preview() {
+  const ideas = ideasInBox();
+  $('go').disabled = !ideas.length;
+  $('go').textContent = ideas.length > 1 ? `Start ${ideas.length} ideas` : 'Start';
+  $('preview').innerHTML = ideas.length > 1 ? ideas.map((i) => `<li>${esc(i.split('\n')[0])}</li>`).join('') : '';
+}
+$('text').addEventListener('input', preview);
+$('single').addEventListener('change', preview);
+$('drop').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('go').disabled = true;
+  $('drop-error').textContent = '';
+  try { await api('ideas', { ideas: ideasInBox() }); $('text').value = ''; } catch (err) { $('drop-error').textContent = err.message; }
+  preview();
+  refresh();
+});
+$('settings').addEventListener('change', async (e) => {
+  const { name, value, type } = e.target;
+  try { S = await api('settings', { [name]: type === 'number' ? Number(value) : value }); } catch (err) { alert(err.message); }
+  e.target.blur();
+  render();
+});
+$('settings').addEventListener('submit', (e) => e.preventDefault());
+$('pause').addEventListener('click', async () => { S = await api('settings', { paused: !S.settings.paused }); render(); });
+loop();

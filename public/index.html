@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idea Foundry</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Idea Foundry</h1><p id="now" role="status"></p></div>
+  <div id="usage" class="usage"></div>
+  <button id="pause" type="button"></button>
+</header>
+<main>
+  <section class="intake" aria-labelledby="drop-h">
+    <form id="drop">
+      <h2 id="drop-h">Drop ideas</h2>
+      <label for="text">One idea, or many. Start a list, or put a line of <code>---</code> between them.</label>
+      <textarea id="text" rows="6" placeholder="1. An app that…&#10;2. A service for…"></textarea>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="single"> Treat it all as one idea</label>
+        <button class="primary" type="submit" id="go" disabled>Start</button>
+      </div>
+      <ol id="preview" class="preview"></ol>
+      <p id="drop-error" class="error" role="alert"></p>
+    </form>
+    <form id="settings">
+      <h2>How to run</h2>
+      <label>Ideas <select name="mode"><option value="sequential">One after another</option><option value="parallel">In parallel</option></select></label>
+      <label id="parallel-row">At the same time <input name="parallel" type="number" min="2" max="5"></label>
+      <label>Proposals kept per idea <input name="maxProposals" type="number" min="1" max="3"></label>
+      <label>Model <select name="model"><option value="">Your default</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="fable">Fable</option></select></label>
+      <label>Wait when usage reaches <span><input name="stopAtUsage" type="number" min="10" max="100"> %</span></label>
+      <p class="hint">Changes apply from the next agent on.</p>
+    </form>
+  </section>
+  <section aria-labelledby="board-h">
+    <h2 id="board-h">Ideas</h2>
+    <div class="scroll" id="board"></div>
+  </section>
+  <section id="detail" hidden aria-labelledby="detail-h"></section>
+</main>
+</body>
+</html>

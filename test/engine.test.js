@@ -1,0 +1,116 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+process.env.CLAUDE_BIN = join(import.meta.dirname, 'fake-claude.js');
+const { Engine, slugify } = await import('../lib/engine.js');
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'foundry-'));
+  writeFileSync(join(root, 'owner.md'), 'The owner.\n');
+  const calls = () => (existsSync(join(root, 'calls.jsonl')) ? readFileSync(join(root, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse) : []);
+  return { root, engine: new Engine(root, { poll: 20 }), calls };
+}
+async function settled(engine, ...ideas) {
+  for (let i = 0; i < 1500; i++) {
+    if (ideas.every((x) => !['queued', 'running'].includes(x.status)) && !engine.running.size) return;
+    await sleep(20);
+  }
+  throw new Error('timed out');
+}
+const subjects = (engine, idea) => execFileSync('git', ['log', '--reverse', '--format=%s'], { cwd: engine.repo(idea), encoding: 'utf8' }).trim().split('\n');
+
+describe('engine', { concurrency: true }, () => {
+test('one idea: ranked proposals, the money gate, fix rounds, and a commit for every file', async () => {
+  const { engine } = setup();
+  const idea = await engine.addIdea('A bike app\nwith two lines');
+  await settled(engine, idea);
+  assert.equal(idea.error, null);
+  assert.equal(idea.status, 'done');
+  assert.deepEqual(idea.proposals.map((p) => [p.slug, p.outcome]), [['best', 'not_viable'], ['second', 'needs_work'], ['broken', 'needs_work']]);
+  assert.ok(!idea.steps['p1.pm-market'], 'an unviable proposal is not built');
+  assert.ok(idea.steps['p2.fix-1'] && idea.steps['p2.qa-2'] && !idea.steps['p2.qa-3'], 'fails QA once, is fixed, then passes');
+  const log = subjects(engine, idea);
+  assert.equal(log[0], 'idea: raw idea, as dropped');
+  assert.equal(execFileSync('git', ['show', 'HEAD~' + (log.length - 1) + ':IDEA.md'], { cwd: engine.repo(idea), encoding: 'utf8' }), 'A bike app\nwith two lines\n');
+  for (const doc of ['BRAND', 'COMPETITORS', 'PRD_MVP', 'TEST_CASES']) assert.equal(log.filter((l) => l === `pm [second]: proposals/2-second/docs/${doc}.md`).length, 1);
+  assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: engine.repo(idea), encoding: 'utf8' }), '');
+
+  idea.overrides.p1 = true;
+  idea.extraCycles.p2 = 1;
+  const before = idea.steps['p2.build-1'].startedAt;
+  engine.requeue(idea);
+  await settled(engine, idea);
+  assert.equal(idea.proposals[0].outcome, 'needs_work', 'the owner can build it anyway');
+  assert.ok(idea.steps['p2.fix-cycle-1'] && idea.steps['p2.decide-1']);
+  assert.equal(idea.steps['p2.build-1'].startedAt, before, 'finished steps are not run again');
+});
+
+test('no survivor ends the run', async () => {
+  const { engine } = setup();
+  const idea = await engine.addIdea('HOPELESS');
+  await settled(engine, idea);
+  assert.equal(idea.status, 'no_survivor');
+  assert.match(readFileSync(join(engine.repo(idea), 'README.md'), 'utf8'), /No proposal survived/);
+});
+
+test('a missing file is retried with the reason; a dead agent fails the idea, and the next idea still runs', async () => {
+  const { engine, calls, root } = setup();
+  const forgetful = await engine.addIdea('FORGETFUL'), crash = await engine.addIdea('CRASH'), next = await engine.addIdea('HOPELESS');
+  await settled(engine, forgetful, crash, next);
+  assert.equal(forgetful.status, 'done');
+  assert.ok(calls().some((c) => c.idea === 'FORGETFUL' && c.role === 'Critic' && c.retry));
+  assert.equal(crash.status, 'failed');
+  assert.match(crash.error, /Critic, round 1: boom/);
+  assert.equal(next.status, 'no_survivor');
+
+  writeFileSync(join(root, 'heal'), '');
+  const restarted = new Engine(root, { poll: 20 });
+  const again = restarted.ideas.get('crash');
+  restarted.requeue(again);
+  await settled(restarted, again);
+  assert.equal(again.status, 'done');
+  assert.equal(calls().filter((c) => c.idea === 'CRASH' && c.role === 'Developer').length, 1, 'resumed after the last finished step');
+});
+
+test('a usage limit waits for the reset and is not a failure', async () => {
+  const { engine, calls } = setup();
+  const idea = await engine.addIdea('LIMIT HOPELESS');
+  await settled(engine, idea);
+  assert.equal(idea.status, 'no_survivor');
+  const [first, second] = calls();
+  assert.ok(second.t - first.t > 500);
+});
+
+test('sequential runs one idea at a time, parallel overlaps, stop ends the agent', async () => {
+  const { engine, calls } = setup();
+  const a = await engine.addIdea('PAR one'), b = await engine.addIdea('PAR two');
+  await settled(engine, a, b);
+  let order = calls().map((c) => c.idea);
+  assert.equal(order.indexOf('PAR two'), order.lastIndexOf('PAR one') + 1);
+
+  engine.updateSettings({ mode: 'parallel', parallel: 2 });
+  const c = await engine.addIdea('PAR three'), d = await engine.addIdea('PAR four');
+  await settled(engine, c, d);
+  order = calls().map((x) => x.idea);
+  assert.ok(order.indexOf('PAR four') < order.lastIndexOf('PAR three'));
+
+  const slow = await engine.addIdea('SLOW');
+  await sleep(500);
+  engine.stop(slow);
+  await settled(engine, slow);
+  assert.equal(slow.status, 'stopped');
+});
+
+test('same first line gives separate repositories; odd names stay inside', async () => {
+  const { engine } = setup();
+  engine.updateSettings({ paused: true });
+  const [a, b, c] = [await engine.addIdea('Same'), await engine.addIdea('Same'), await engine.addIdea('বাংলা আইডিয়া')];
+  assert.deepEqual([a.id, b.id, c.id], ['same', 'same-2', 'idea-3']);
+  assert.equal(slugify('../../etc/passwd', 'x'), 'etc-passwd');
+});
+});

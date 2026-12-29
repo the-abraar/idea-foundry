@@ -1,0 +1,68 @@
+# Idea Foundry
+
+**Paste rough ideas. Get back tested products, or a clear reason not to build them.**
+
+A chain of AI agents argues each idea out, checks whether the money works, writes the PRD, builds it, tests it, and then a
+product manager agent says "go to market", "needs work" or "do not go on". Then it is yours.
+
+![The dashboard: ideas as rows, pipeline stages as columns. Sample data from demo mode.](docs/dashboard.png)
+
+*Sample data from demo mode, not real results.*
+
+## Try it
+
+You need Node 22+, git, and macOS or Linux. There is nothing to install.
+
+```sh
+git clone https://github.com/the-abraar/idea-foundry && cd idea-foundry
+npm run demo     # http://localhost:4647, a fake agent, no account and no tokens
+npm start        # http://localhost:4646, the real thing
+```
+
+The real thing also needs [Claude Code](https://claude.com/claude-code), signed in. The first start makes `owner.md`:
+fill it in, because every agent reads it to learn who you are and what you can spend.
+
+## Before you run it for real
+
+- **It uses a lot of tokens.** One idea is roughly 20 to 60 agent runs. The first ones we measured were $1.50 to $1.90 each at API
+  prices. Set *Proposals kept per idea* to 1 to spend less. It waits by itself when your usage window is nearly full.
+- **The agents run on your computer** in Claude Code's auto permission mode, with your own settings and deny rules. They get no MCP
+  servers, git push, GitHub login or npm token. That guards against accidents. It is not a sandbox, so use a separate user or a
+  virtual machine if you need one.
+- **"Go to market" means ready to show a first customer.** No agent can prove that people want it.
+- **It is new.** The tests cover the pipeline with a fake agent. The first full run with real agents is still under way.
+
+## What happens to an idea
+
+| Stage | Agents | Output in `ideas/<idea>/` |
+|---|---|---|
+| Intake | none | Its own git repository. The first commit is `IDEA.md`, your words |
+| [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews | `forge/round-N/`; the top 3 proposals, ranked |
+| Evidence | analyst, then a verifier (twice if it found errors) | `proposals/<rank>-<slug>/PROPOSAL.md`, `evidence/` |
+| Business case | [Hormozify](https://github.com/the-abraar/hormozify) | `HORMOZIFY.md`. "Not viable" stops here unless you press *Build it anyway* |
+| Product manager | three | `docs/`: market fit, competitors, brand, requirements, test cases, PRD, roadmap, to-do |
+| Build | one coder per task, at most 8 | `app/` with `check.sh` |
+| QA and UX | one of each per round, a coder fixes in between; up to 3 rounds | `qa/`, `ux/` |
+| Decision | product manager | `GTM_DECISION.md`, `HANDOFF.md` |
+
+- Every agent is a new process, so none judges its own work. Every step is committed.
+- Ideas run one after another. You can switch to parallel in the dashboard.
+- Stop, crash or restart: finished steps are kept, and *Resume* continues from there.
+- `ideas/` and `data/` stay on your machine. Before you publish an idea's repository, remember that `forge/`, `evidence/` and
+  `HORMOZIFY.md` are your strategy, and they are in its history.
+
+## The skills
+
+ProposalForge and Hormozify are not copied here. Each start downloads the newest version from their own repositories, so you always
+have the latest. The agents follow what those files say, so you are trusting those repositories too. To pin or change a skill, point
+to your own file:
+
+```sh
+FORGE_SKILL=~/my/SKILL.md HORMOZIFY_SKILL=~/other/SKILL.md npm start
+```
+
+## Contributing
+
+Yes, please. `npm run demo` gives you the whole pipeline without spending anything. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+[MIT](LICENSE)

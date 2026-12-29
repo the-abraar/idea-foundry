@@ -1,0 +1,15 @@
+{
+  "name": "idea-foundry",
+  "version": "0.1.0",
+  "description": "Paste rough ideas. A chain of AI agents argues them out, checks the money, writes the PRD, builds, tests, and tells you whether to launch.",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:the-abraar/idea-foundry",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "PORT=4647 FOUNDRY_ROOT=\"$PWD/.demo\" CLAUDE_BIN=\"$PWD/test/fake-claude.js\" FAKE_DELAY=1500 FORGE_SKILL=README.md HORMOZIFY_SKILL=README.md node server.js"
+  }
+}
