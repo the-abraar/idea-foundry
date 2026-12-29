@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,9 +37,10 @@ test('an agent keeps its kitchen line; a fix is not a build', () => {
   assert.match(kitchenLine('p1.build-1', step), /Baking|Frying|momos|dough/);
 });
 
-test('the server refuses other sites and paths outside a repository', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'kitchen-web-')), port = 4700 + (process.pid % 200);
-  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, KITCHEN_ROOT: root, CLAUDE_BIN: 'false', TRACON_URL: 'http://127.0.0.1:9', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md' } });
+let ports = 4700 + (process.pid % 200);
+async function serve(t, env = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'kitchen-web-')), port = ports++;
+  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, KITCHEN_ROOT: root, CLAUDE_BIN: 'false', TRACON_URL: 'http://127.0.0.1:9', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md', ...env } });
   t.after(() => child.kill());
   await new Promise((r) => child.stdout.on('data', (d) => String(d).includes('http://localhost') && r()));
   const call = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
@@ -48,7 +49,47 @@ test('the server refuses other sites and paths outside a repository', async (t) 
     });
     req.on('error', reject).end(body);
   });
-  const json = { 'content-type': 'application/json' };
+  const post = (path, body) => call(path, { method: 'POST', headers: json, body: JSON.stringify(body) });
+  return { root, port, call, post };
+}
+const json = { 'content-type': 'application/json' };
+
+test('sharing an idea through the page: agree, create, invite, join elsewhere', async (t) => {
+  const hub = mkdtempSync(join(tmpdir(), 'kitchen-hub-')), env = { GH_BIN: join(import.meta.dirname, 'fake-gh.js'), KITCHEN_HUB: hub };
+  mkdirSync(join(hub, 'demo-cook'));
+  const [a, b, open] = await Promise.all([serve(t, env), serve(t, env), serve(t, { ...env, FAKE_GH_PUBLIC: '1' })]);
+  const page = async (k) => JSON.parse((await k.call('/api/ideas/my-idea/share')).text);
+  for (const k of [a, open]) {
+    await k.post('/api/settings', { paused: true });
+    await k.post('/api/ideas', { ideas: ['My idea'] });
+    assert.equal((await k.post('/api/ideas/my-idea/share', { name: 'Ada', agree: true })).status, 409, 'not while it is queued');
+    await k.post('/api/ideas/my-idea/stop', {});
+  }
+  const before = await page(a);
+  assert.equal(before.ownerInside, true);
+  assert.ok(before.files > 2 && before.authors.length === 1);
+  assert.equal((await a.post('/api/ideas/my-idea/share', { name: 'Ada' })).status, 400, 'not without agreeing');
+  assert.equal((await a.post('/api/ideas/my-idea/share', { name: 'Ada\n- **Who:** Bo', agree: true })).status, 400);
+  const done = await a.post('/api/ideas/my-idea/share', { name: 'Ada', agree: true });
+  assert.equal(done.status, 200, done.text);
+  assert.equal((await a.post('/api/ideas/my-idea/invite', { user: '../../x' })).status, 400);
+  assert.equal((await a.post('/api/ideas/my-idea/invite', { user: 'bo' })).status, 200);
+  const after = await page(a);
+  assert.deepEqual([after.flag, after.news, after.people], [null, 'same', { members: ['demo-cook'], invited: ['bo'] }]);
+
+  assert.equal((await b.post('/api/join', { repo: 'ext::sh -c x', name: 'Bo' })).status, 400);
+  assert.equal((await b.post('/api/join', { repo: 'demo-cook/missing', name: 'Bo' })).status, 409);
+  assert.deepEqual(JSON.parse((await b.post('/api/join', { repo: 'https://github.com/demo-cook/idea-my-idea', name: 'Bo' })).text), { id: 'idea-my-idea' });
+
+  const refused = await open.post('/api/ideas/my-idea/share', { name: 'Eve', agree: true });
+  assert.equal(refused.status, 409, 'the name is taken');
+  await open.post('/api/ideas', { ideas: ['Other'] });
+  await open.post('/api/ideas/other/stop', {});
+  assert.match((await open.post('/api/ideas/other/share', { name: 'Eve', agree: true })).text, /not private, so nothing was sent/);
+});
+
+test('the server refuses other sites and paths outside a repository', async (t) => {
+  const { root, call } = await serve(t);
   assert.ok(existsSync(join(root, 'owner.md')), 'a first start makes owner.md');
   assert.equal((await call('/')).status, 200);
   assert.equal((await call('/api/state', { headers: { host: 'evil.example' } })).status, 403);

@@ -35,8 +35,10 @@ function paint(el, html) {
   if (el.painted === html) return;
   const focus = el.contains(document.activeElement) ? document.activeElement.dataset.act : null;
   const scroll = [...el.querySelectorAll('.pick, .read, .dag')].map((x) => [x.scrollTop, x.scrollLeft]);
+  const typed = [...el.querySelectorAll('input[name]')].map((x) => [x.name, x.type === 'checkbox' ? 'checked' : 'value', x.type === 'checkbox' ? x.checked : x.value, x === document.activeElement]);
   el.painted = html;
   el.innerHTML = html;
+  for (const [name, prop, value, active] of typed) { const x = el.querySelector(`input[name="${name}"]`); if (x) { x[prop] = value; if (active) x.focus({ preventScroll: true }); } }
   el.querySelectorAll('.pick, .read, .dag').forEach((x, i) => { [x.scrollTop, x.scrollLeft] = scroll[i] ?? [0, 0]; });
   if (focus) el.querySelector(`[data-act="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
 }
@@ -125,10 +127,38 @@ function detail(i) {
     <button data-act="close">Close</button></div></div>
     <p class="muted">${esc(STATUS[i.status])}. Repository: <code>${esc(i.path)}</code></p>
     ${i.error ? `<p class="error">${esc(i.error)}</p>` : ''}${verdicts.length ? `<ul class="verdicts">${verdicts.join('')}</ul>` : ''}
-    <div class="tabs" role="tablist" aria-label="What to show">${tab('steps', 'Agents')}${tab('files', 'Files')}${tab('commits', 'Commits')}</div></div>${body(i)}`;
+    <div class="tabs" role="tablist" aria-label="What to show">${tab('steps', 'Agents')}${tab('files', 'Files')}${tab('commits', 'Commits')}${tab('share', 'Sharing')}</div></div>${body(i)}`;
+}
+
+function sharing(i) {
+  const s = loaded.share;
+  if (!s) return '<div class="panel"><p class="muted">Asking GitHub…</p></div>';
+  if (!s.login) return '<div class="panel"><p>Sharing uses the GitHub command line, <code>gh</code>. Install it, run <code>gh auth login</code>, and open this page again in half a minute.</p></div>';
+  const cook = `<label>Your kitchen name <input name="name" required maxlength="40" placeholder="Shown on the flag" value="${esc(S.settings.cook)}"></label>`;
+  if (!i.shared) return `<div class="panel"><form class="stack" data-form="share">
+    <h3>Share this idea</h3>
+    <p>This makes a <strong>private</strong> repository <code>${esc(`${s.login}/idea-${i.id}`)}</code> on GitHub and sends the idea there. Only people you invite can see it. They will see:</p>
+    <ul><li>all ${s.files} files and all ${s.commits} commits, older versions included: the raw idea, the arguments, the business case and the code</li>
+      <li>who made the commits: ${esc(s.authors.join(', '))}</li>
+      <li>what each agent concluded, its model and its cost. Not your Claude account, sessions or logs</li>
+      ${s.ownerInside ? '<li><strong>Your <code>owner.md</code></strong> as it was when you dropped the idea. It is in <code>forge/brief.md</code> and stays in the history</li>' : ''}
+      ${s.homePaths.length ? `<li>your home folder's path, in ${esc(s.homePaths.slice(0, 5).join(', '))}${s.homePaths.length > 5 ? ` and ${s.homePaths.length - 5} more` : ''}</li>` : ''}</ul>
+    ${cook}
+    <label class="check"><input type="checkbox" name="agree" required> They may see all of this</label>
+    <button class="primary" type="submit">Make the private repository</button><p class="error" role="alert"></p></form></div>`;
+  const link = `https://github.com/${i.shared.name}`, busy = ['running', 'queued'].includes(i.status);
+  const news = { same: 'You have the newest version.', ahead: 'You have work that is not there yet. The next run sends it.', behind: 'Someone has gone further than your copy.', diverged: 'You and someone else both went on. The next run has one agent bring the two together, and keeps both originals.' }[s.news];
+  return `<div class="panel"><div><h3>The flag</h3><p>${s.flag ? `<strong>${s.flag.mine ? 'You are' : `${esc(s.flag.who)} is`} cooking</strong> since ${esc(day(s.flag.since))}.${s.flag.mine ? '' : ' Your kitchen starts no agent until it is free.'}` : '<strong>Free.</strong> Resume takes it, so only one kitchen works on this idea at a time.'}</p></div>
+    <div><h3>The work</h3><p>${busy ? 'Each step is sent when it is finished.' : news} <a href="${esc(link)}" target="_blank" rel="noreferrer">${esc(i.shared.name)}</a></p>${s.error ? `<p class="error">${esc(s.error)}</p>` : ''}
+      <br><div class="actions"><button data-act="pull" ${busy ? 'disabled' : ''}>Get the newest version</button>${['AGENT_WORKS', 'OWNER_WORKS', 'LOG'].map((f, n) => `<button data-act="file housekeeping/${f}.md">${['What agents can do', 'What people must do', 'Log'][n]}</button>`).join('')}</div></div>
+    <form class="stack" data-form="invite"><h3>People</h3><p>${esc(s.people.members.join(', ') || s.login)}${s.people.invited.length ? `<br><span class="muted">Invited: ${esc(s.people.invited.join(', '))}</span>` : ''}</p>
+      <label>GitHub username <input name="user" required maxlength="39" autocapitalize="none" spellcheck="false"></label>
+      <p class="muted">GitHub sends them an invitation by email. They can then read everything and change it, and their agents' code runs on your computer when you go on with it. In their own Idea Kitchen they join with <code>${esc(i.shared.name)}</code>.</p>
+      <button type="submit">Invite</button><p class="error" role="alert"></p></form></div>`;
 }
 
 function body(i) {
+  if (view.tab === 'share') return sharing(i);
   if (view.tab === 'commits') return `<div class="scroll"><table class="commits"><tbody>${(loaded.commits ?? []).map((c) => `<tr><td><code>${c.hash}</code></td><td class="nowrap">${day(c.time)}</td><td>${esc(c.subject)}</td></tr>`).join('')}</tbody></table></div>`;
   if (view.tab === 'files') {
     let folder = null;
@@ -152,8 +182,13 @@ function body(i) {
 async function loadDetail() {
   if (!view) return;
   const { id, tab, pick } = view, base = `ideas/${encodeURIComponent(id)}`;
-  const next = {};
+  const next = { id };
   if (tab === 'commits') next.commits = await api(`${base}/commits`);
+  if (tab === 'share') { // GitHub can take seconds; the rest of the page does not wait for it
+    const page = api(`${base}/share`);
+    next.share = await Promise.race([page, new Promise((r) => setTimeout(r, 200, loaded.id === id ? loaded.share : undefined))]);
+    page.then((share) => { if (view?.id === id && view.tab === tab) { loaded = { id, share }; render(); } }, () => {});
+  }
   if (tab === 'files') {
     next.files = await api(`${base}/files`);
     if (pick) next.text = (await api(`${base}/file?path=${encodeURIComponent(pick)}`)).text;
@@ -242,9 +277,26 @@ $('drop').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('go').disabled = true;
   $('drop-error').textContent = '';
-  try { await api('ideas', { ideas: ideasInBox() }); $('text').value = ''; } catch (err) { $('drop-error').textContent = err.message; }
+  try { await api('ideas', { ideas: ideasInBox(), shareable: $('shareable').checked }); $('text').value = ''; } catch (err) { $('drop-error').textContent = err.message; }
   preview();
   refresh();
+});
+const fields = (form) => Object.fromEntries([...form.elements].filter((x) => x.name).map((x) => [x.name, x.type === 'checkbox' ? x.checked : x.value.trim()]));
+async function send(form, path) {
+  const button = form.querySelector('[type=submit]'), label = button.textContent;
+  button.disabled = true; button.textContent = 'One moment…'; form.querySelector('.error').textContent = '';
+  try { const r = await api(path, fields(form)); loaded = {}; await refresh(); return r; } catch (err) { form.querySelector('.error').textContent = err.message; return null; } finally { button.disabled = false; button.textContent = label; }
+}
+document.addEventListener('submit', (e) => {
+  const what = e.target.dataset.form;
+  if (!what) return;
+  e.preventDefault();
+  send(e.target, `ideas/${encodeURIComponent(view.id)}/${what}`).then((r) => { if (r && what === 'invite') document.querySelector('[data-form=invite] input').value = ''; });
+});
+$('join').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await send(e.target, 'join');
+  if (r) { e.target.reset(); $('join-box').open = false; view = { id: r.id, tab: 'share', pick: null }; refresh(); }
 });
 $('settings').addEventListener('change', async (e) => {
   const { name, type } = e.target;

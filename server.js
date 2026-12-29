@@ -5,6 +5,7 @@ import { Engine } from './lib/engine.js';
 import * as accounts from './lib/accounts.js';
 import { killAll } from './lib/claude.js';
 import { listFiles, log } from './lib/git.js';
+import * as share from './lib/share.js';
 import * as tracon from './lib/tracon.js';
 import { SOURCES, updateSkill } from './lib/skills.js';
 
@@ -37,6 +38,7 @@ const SETTINGS = {
   maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 5,
   stopAtUsage: (v) => Number.isInteger(v) && v >= 10 && v <= 100,
   paused: (v) => typeof v === 'boolean',
+  cook: (v) => typeof v === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,39}$/u.test(v),
 };
 
 async function readBody(req) {
@@ -54,6 +56,27 @@ function findIdea(id) {
   if (!idea || idea.status === 'preparing') throw new Bad(404, 'No such idea.');
   return idea;
 }
+
+// ---- shared ideas ----
+const seen = new Map(); // idea id -> { at, page }: the page asks every 2 seconds, GitHub is asked every 30
+async function sharePage(idea) {
+  const old = seen.get(idea.id);
+  if (old && Date.now() - old.at < 30_000) return old.page;
+  const page = (async () => {
+    const repo = engine.repo(idea), user = await share.login();
+    if (!idea.shared) return { login: user, ownerInside: !idea.shareable, ...await share.preview(repo) };
+    let error = null;
+    if (!engine.running.has(idea.id)) await engine.net(idea, share.fetch).catch((e) => { error = e.message; });
+    const [flag, news, people] = await Promise.all([share.readFlag(repo), share.relation(repo), share.people(idea.shared.name)]);
+    return { login: user, flag: flag.cooking && !share.isStale(flag) ? { who: flag.who, since: flag.since, mine: flag.kitchen === engine.kitchen } : null, news, people, error };
+  })();
+  seen.set(idea.id, { at: Date.now(), page });
+  page.catch(() => seen.delete(idea.id));
+  return page;
+}
+const cook = (name) => { if (!SETTINGS.cook(name)) throw new Bad(400, 'Choose a kitchen name: letters and numbers, at most 40.'); engine.updateSettings({ cook: name }); };
+/** Errors here are for the person, such as "not signed in" or "no such repository". */
+const tell = (promise) => promise.catch((e) => { throw e.status ? e : new Bad(409, e.message); });
 
 const started = Date.now();
 function state() {
@@ -83,10 +106,10 @@ async function api(req, url) {
     case 'GET tracon/:id/trace': { const nodes = await tracon.trace(id); if (!nodes) throw new Bad(404, 'TRACON no longer has this session.'); return { nodes }; }
     case 'GET tracon/:id/handover': { const brief = await tracon.handover(id); if (!brief) throw new Bad(404, 'TRACON no longer has this session.'); return { brief }; }
     case 'POST ideas': {
-      const { ideas } = await readBody(req);
+      const { ideas, shareable } = await readBody(req);
       if (!Array.isArray(ideas) || !ideas.length || ideas.length > 100 || !ideas.every((i) => typeof i === 'string' && i.trim())) throw new Bad(400, 'Send 1 to 100 ideas as text.');
       const added = [];
-      for (const raw of ideas) added.push((await engine.addIdea(raw.trim())).id);
+      for (const raw of ideas) added.push((await engine.addIdea(raw.trim(), { shareable: shareable === true })).id);
       return { added };
     }
     case 'POST settings': {
@@ -107,6 +130,38 @@ async function api(req, url) {
       else idea.extraCycles[p.key] = (idea.extraCycles[p.key] ?? 0) + 1;
       p.outcome = null;
       engine.requeue(idea);
+      return {};
+    }
+    case 'POST join': {
+      const { repo, name } = await readBody(req), full = share.repoName(repo);
+      if (!full) throw new Bad(400, 'Give the repository as owner/name or its github.com address.');
+      cook(name);
+      return { id: (await tell(engine.join({ name: full, url: share.urlOf(full) }))).id };
+    }
+    case 'GET ideas/:id/share': return sharePage(findIdea(id));
+    case 'POST ideas/:id/share': {
+      const { name, agree } = await readBody(req), idea = findIdea(id);
+      if (idea.shared) throw new Bad(409, 'This idea is already shared.');
+      if (engine.running.has(id) || idea.status === 'queued') throw new Bad(409, 'Stop this idea first.');
+      if (agree !== true) throw new Bad(400, 'Agree to what the others will see first.');
+      cook(name);
+      await tell((async () => { const full = await share.createRepo(`idea-${idea.id}`); await engine.share(idea, { name: full, url: share.urlOf(full) }); })());
+      seen.delete(id);
+      return {};
+    }
+    case 'POST ideas/:id/invite': {
+      const { user } = await readBody(req), idea = findIdea(id);
+      if (!idea.shared || !/^[a-z\d](-?[a-z\d]){0,38}$/i.test(user)) throw new Bad(400, 'Give a GitHub username.');
+      await tell(share.invite(idea.shared.name, user));
+      seen.delete(id);
+      return {};
+    }
+    case 'POST ideas/:id/pull': {
+      await readBody(req);
+      const idea = findIdea(id);
+      if (!idea.shared) throw new Bad(409, 'This idea is not shared.');
+      await tell(engine.pull(idea));
+      seen.delete(id);
       return {};
     }
     case 'GET ideas/:id/files': return listFiles(engine.repo(findIdea(id)));

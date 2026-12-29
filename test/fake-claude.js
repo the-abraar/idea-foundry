@@ -27,6 +27,10 @@ const files = prompt.match(/Files you must write: (.+)/)?.[1].split(', ') ?? [];
 const skip = idea.includes('FORGETFUL') && role === 'Critic' && once('forget');
 if (!skip) for (const f of files) { mkdirSync(dirname(f), { recursive: true }); appendFileSync(f, `# ${f}\nby ${role}\n`); }
 
+if (role === 'Merger' && !idea.includes('CLUMSY')) for (const f of prompt.match(/conflict marks: (.+)/)?.[1].split(', ') ?? []) { // keep both sides
+  writeFileSync(f, readFileSync(f, 'utf8').split('\n').filter((l) => !/^(<<<<<<<|=======|>>>>>>>)/.test(l)).join('\n'));
+}
+
 const SAMPLE = { title: idea.split('\n')[0].slice(0, 40).trim(), price: '$9 a month', one_line: 'Sample text from the fake agent.', slug: 'sample' };
 const fill = (s, key) => {
   if (s.enum) return s.enum[0];

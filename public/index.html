@@ -23,7 +23,8 @@
       <label for="text">One idea, or many. Start a list, or put a line of <code>---</code> between them.</label>
       <textarea id="text" rows="6" placeholder="1. An app that…&#10;2. A service for…"></textarea>
       <div class="row">
-        <label class="check"><input type="checkbox" id="single"> Treat it all as one idea</label>
+        <span><label class="check"><input type="checkbox" id="single"> Treat it all as one idea</label><br>
+        <label class="check"><input type="checkbox" id="shareable"> I may share it: keep my <code>owner.md</code> out of its history</label></span>
         <button class="primary" type="submit" id="go" disabled>Start</button>
       </div>
       <ol id="preview" class="preview"></ol>
@@ -40,6 +41,16 @@
       <p class="hint">Changes apply from the next agent on.</p>
     </form>
   </section>
+  <details id="join-box">
+    <summary>Join an idea someone shared with you</summary>
+    <form id="join" class="stack">
+      <p class="muted">You need an invitation on GitHub, accepted, and the <code>gh</code> command line, signed in. Join only people you trust: agents run the code in this repository on your computer. Nothing starts until you press Resume.</p>
+      <label>Repository <input name="repo" required placeholder="owner/idea-name" autocapitalize="none" spellcheck="false"></label>
+      <label>Your kitchen name <input name="name" required maxlength="40" placeholder="Shown on the flag"></label>
+      <button type="submit">Join</button>
+      <p class="error" role="alert"></p>
+    </form>
+  </details>
   <section aria-labelledby="board-h">
     <h2 id="board-h">Ideas</h2>
     <div class="scroll" id="board"></div>

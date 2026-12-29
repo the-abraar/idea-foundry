@@ -10,6 +10,6 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "demo": "PORT=4647 KITCHEN_ROOT=\"$PWD/.demo\" CLAUDE_BIN=\"$PWD/test/fake-claude.js\" FAKE_DELAY=1500 FORGE_SKILL=README.md HORMOZIFY_SKILL=README.md node server.js"
+    "demo": "PORT=4647 KITCHEN_ROOT=\"$PWD/.demo\" CLAUDE_BIN=\"$PWD/test/fake-claude.js\" GH_BIN=\"$PWD/test/fake-gh.js\" KITCHEN_HUB=\"$PWD/.demo/github\" FAKE_DELAY=1500 FORGE_SKILL=README.md HORMOZIFY_SKILL=README.md node server.js"
   }
 }

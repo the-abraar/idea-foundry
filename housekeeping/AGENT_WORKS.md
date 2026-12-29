@@ -2,7 +2,7 @@
 
 Do them in this order. Each is finished when every "Done when" line is true and `npm test` passes. Tick it here and add a line to LOG.md.
 
-- [ ] **`kitchen-shared`: a shared workspace for an idea.** An optional extension, like TRACON: without it, nothing changes.
+- [x] **`kitchen-shared`: a shared workspace for an idea.** An optional extension, like TRACON: without it, nothing changes.
   - Each shared idea gets its own **private** GitHub repository and a page in the dashboard: its proposals and stages, the flag, the four housekeeping files, and its people.
   - The page can create the repository and invite people by GitHub username (use the `gh` command line). It says plainly what they will see before it does so.
   - Move the pipeline's progress (`data/state/<idea>.json`) into the idea's own repository, for example `.kitchen/state.json`, committed after every step. Leave out session ids, account names and home paths. Read the old place once, so existing ideas keep working.
