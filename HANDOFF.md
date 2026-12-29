@@ -14,6 +14,8 @@ You paste rough ideas. Each becomes its own git repository, and a chain of AI ag
 | ProposalForge stage and evidence step | Ran with real agents |
 | Verifier, business case, product manager, build, QA, UX, decision | **Never finished with real agents** |
 | TRACON page: sessions, DAG, tokens | Used with a real TRACON on macOS |
+| Sharing: flag, continue elsewhere, merge, housekeeping | Tested with local bare repositories, two kitchens on one computer and a fake `gh`. **Never with real GitHub or two people** |
+| Merge agent and short research chain | Tested with the fake agent only |
 | Handover text given to a replacement agent | Tested with a fake TRACON only |
 | Choosing another Claude account | Sign-in check tried for real; no agent has run on a second account |
 | Closing the lid | Simulated in a test, not tried on a real laptop |
@@ -27,7 +29,14 @@ You paste rough ideas. Each becomes its own git repository, and a chain of AI ag
 - Skills are never copied here. They are downloaded from their own repositories on every start.
 - The flag for shared work lives in each idea's private GitHub repository, not on a website.
 - TRACON is only read from, never changed. It refuses to be shown inside another page on purpose; do not work around that.
-- The name becomes Idea Kitchen.
+- The name is Idea Kitchen.
+- The flag is a file on its own branch, `flag`, not on `main`: it can be renewed while an agent works, and never collides with the work.
+- A shared idea's folder has no named remote. The server passes the address itself, so an agent has nowhere to push.
+- The flag is freed while an account waits for its usage window, so that someone with another account can go on.
+- `data/state/` stays as this computer's working copy. `.kitchen/state.json` in the idea's repository holds finished steps only, without sessions, accounts, errors or home paths.
+- After a merge in which both sides changed a proposal's code, its QA, UX, fixes and decision run again. Nobody has tested the mix.
+- A clean merge where one side only touched `housekeeping/` starts no agent.
+- The long research chain stays the default until [the test](docs/chain-test.md) has run.
 
 ## What the first run taught us
 

@@ -62,6 +62,33 @@ test('"go to market" is not possible while QA fails', async () => {
   assert.equal(bad.proposals[1].outcome, 'needs_work');
 });
 
+test('the short chain: one researcher and one checker, then the same pipeline', async () => {
+  const { engine, calls } = setup();
+  engine.updateSettings({ chain: 'short', mode: 'parallel' });
+  const idea = await engine.addIdea('An idea'), none = await engine.addIdea('HOPELESS');
+  await settled(engine, none);
+  engine.updateSettings({ chain: 'long' }); // no effect on an idea that has started
+  await settled(engine, idea);
+  assert.equal(idea.error, null);
+  assert.deepEqual(idea.proposals.map((p) => [p.slug, p.outcome]), [['best', 'not_viable'], ['second', 'needs_work']]);
+  assert.deepEqual(calls().filter((c) => c.idea === 'An idea').slice(0, 3).map((c) => c.role), ['Researcher', 'Checker', 'decide whether building this makes financial sense']);
+  assert.match(readFileSync(join(engine.repo(idea), 'proposals/2-second/PROPOSAL.md'), 'utf8'), /^# second/);
+  assert.equal(none.status, 'no_survivor');
+  assert.match(readFileSync(join(engine.repo(none), 'README.md'), 'utf8'), /forge\/check\.md/);
+});
+
+test('research without its file is done again', async () => {
+  const { engine } = setup();
+  engine.updateSettings({ chain: 'short' });
+  const idea = await engine.addIdea('LOSTFILE HOPELESS');
+  await settled(engine, idea);
+  assert.equal(idea.status, 'failed');
+  assert.match(idea.error, /for weak/);
+  engine.requeue(idea);
+  await settled(engine, idea);
+  assert.equal(idea.status, 'no_survivor');
+});
+
 test('no survivor ends the run', async () => {
   const { engine } = setup();
   const idea = await engine.addIdea('HOPELESS');

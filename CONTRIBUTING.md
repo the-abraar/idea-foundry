@@ -8,7 +8,8 @@ npm test         # under a minute, no network, no tokens
 ```
 
 The demo keeps its data in `.demo/`; delete that folder to start fresh. Words in an idea steer the fake agent: `HOPELESS` (no proposal
-survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit). They are in `test/fake-claude.js`.
+survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit), `BUGGY` (QA never passes). They are in `test/fake-claude.js`. Sharing in
+the demo uses a stand-in for GitHub inside `.demo/`, so nothing leaves your computer.
 
 ## Where things are
 
@@ -19,6 +20,9 @@ survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit). They are in
 | `lib/claude.js` | Starts one agent, and takes push and publish access away from it |
 | `lib/skills.js` | Downloads the skills |
 | `lib/tracon.js` | Reads from TRACON, if it is there |
+| `lib/progress.js` | The progress that travels with an idea, `.kitchen/state.json`: what goes in, checking it, merging two |
+| `lib/share.js` | Everything that talks to GitHub: the private repository, the flag, push and fetch |
+| `lib/housekeeping.js` | The notes for people in a shared idea |
 | `lib/git.js` | Commits |
 | `server.js` | The local API. Only answers to localhost |
 | `public/` | The dashboard: plain HTML, CSS and JavaScript, no build step |

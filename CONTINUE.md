@@ -18,10 +18,10 @@ You are taking over Idea Kitchen. Another agent built the first version and stop
 
 ## 1. Get ready
 
-1. `git pull`. Read `HANDOFF.md`, `CONTRIBUTING.md` and all of `housekeeping/`. Then read the code: `lib/engine.js` first, then `lib/roles.js`, `server.js`, `public/app.js`. It is small; read it whole.
+1. `git pull`. Read `HANDOFF.md`, `CONTRIBUTING.md` and all of `housekeeping/`. Then read the code: `lib/engine.js` first, then `lib/roles.js`, `lib/share.js`, `lib/progress.js`, `server.js`, `public/app.js`. It is small; read it whole.
 2. Take the flag as `housekeeping/FLAG.md` says. If someone else has it, tell your person who and since when, and stop.
 3. Prove that the start is healthy, before any change:
-   - `npm test`: 16 tests pass in about a minute, with no network and no tokens.
+   - `npm test`: about 35 tests pass in about a minute, with no network and no tokens.
    - `npm run demo`: open http://localhost:4647, paste three ideas as a list, and watch them move. A fake agent does the work. Stop it afterwards.
    - `npm start`: downloads ProposalForge, Hormozify and TRACON, makes `owner.md`, and serves http://localhost:4646. It starts no agent until you drop an idea.
    If something fails, fix that first and write it in the log.
@@ -67,10 +67,7 @@ When you are done, or at about 85% of the usage window: commit, push, update `AG
 
 Paste one of these instead of *continue* for a single job:
 
-- **Shared kitchen:** "Follow CONTINUE.md, task `kitchen-shared` only. Show me the design in ten lines first, with how the flag, the state file and the merge work, then build it."
-- **Names and time left:** "Follow CONTINUE.md, tasks `time-left` and `kitchen-names`. Show me screenshots before you push."
-- **Cheaper chain:** "Follow CONTINUE.md, task `chain-shorter`. Write the test plan, the rule for winning and the cost, then wait for my yes."
+- **Cheaper chain:** "Follow CONTINUE.md, task `chain-shorter`. The plan and the rule are in docs/chain-test.md. Tell me the cost, then wait for my yes."
 - **First full run:** "Follow CONTINUE.md, task `dogfood-finish`. Fix what breaks in the pipeline, and tell me what each stage cost."
-- **Beautiful repository:** "Follow CONTINUE.md, task `repo-beautiful`. Every diagram must match the code."
 - **Review only:** "Read HANDOFF.md and review the whole repository for bugs, lost work and security holes. Change nothing; add what you find to housekeeping/AGENT_WORKS.md, worst first."
 - **Who is cooking?** "Pull and tell me who has the flag, what they are doing, and what is next."

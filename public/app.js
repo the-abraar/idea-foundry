@@ -4,7 +4,7 @@ import { dag } from './dag.js';
 import { kitchenLine, timeLeft, WINDOWS } from './words.js';
 
 const $ = (id) => document.getElementById(id);
-const STAGES = [['forge', 'ProposalForge'], ['evidence', 'Evidence'], ['business', 'Business case'], ['pm', 'Product manager'], ['build', 'Build'], ['test', 'QA and UX'], ['decision', 'Decision']];
+const STAGES = [['forge', 'Research'], ['evidence', 'Evidence'], ['business', 'Business case'], ['pm', 'Product manager'], ['build', 'Build'], ['test', 'QA and UX'], ['decision', 'Decision']];
 const STATUS = { preparing: 'Preparing', queued: 'Queued', running: 'Running', done: 'Finished', stopped: 'Stopped', failed: 'Failed', no_survivor: 'No proposal survived' };
 const OUTCOME = { gtm: ['done', 'Go to market'], needs_work: ['warn', 'Needs work'], kill: ['bad', 'Do not go on'], not_viable: ['bad', 'Not viable'] };
 const ICON = { done: '✓', warn: '!', bad: '×', running: '', wait: '', idle: '–' };
@@ -83,6 +83,7 @@ function nav() {
 // ---- board ----
 function stageCell(idea, proposal, stage) {
   const entries = Object.entries(idea.steps).filter(([, s]) => s.stage === stage && s.proposal === proposal?.key), steps = entries.map(([, s]) => s);
+  if (stage === 'evidence' && idea.chain === 'short') return '<span class="muted">With the research</span>';
   if (!steps.length) return proposal?.outcome === 'not_viable' ? '<span class="muted">Skipped</span>' : `${icon('wait')}<span class="sr">Not started</span>`;
   const last = steps.at(-1), r = last.result;
   if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : join(kitchenLine(entries.at(-1)[0], last), minutes(last), used(idea, last)));

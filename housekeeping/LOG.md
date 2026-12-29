@@ -1,6 +1,7 @@
 # Log
 
 ## 2026-12-30
+- Momo: time left in the usage windows, the Idea Kitchen name and kitchen status lines, no "go to market" while QA fails, shared ideas, the short research chain (built, not compared), PHILOSOPHY.md. Fixed on the way: the phone page scrolled sideways. No real agent was run.
 - Handed over: CONTINUE.md, HANDOFF.md and this folder. TRACON is downloaded on the first start. The macOS job was removed from GitHub's tests, because no runner was ever free.
 
 ## 2026-12-29

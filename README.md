@@ -1,6 +1,6 @@
 # Idea Kitchen
 
-> Picking up the work? Open Claude Code in this folder and say "continue", or read [CONTINUE.md](CONTINUE.md).
+> New here? [PHILOSOPHY.md](PHILOSOPHY.md) shows the whole flow in two minutes. Picking up the work? Open Claude Code in this folder and say "continue", or read [CONTINUE.md](CONTINUE.md).
 
 **Paste rough ideas. Get back tested products, or a clear reason not to build them.**
 
@@ -27,7 +27,7 @@ fill it in, because every agent reads it to learn who you are and what you can s
 ## Before you run it for real
 
 - **It uses a lot of tokens.** One idea is roughly 20 to 60 agent runs. The first ones we measured were $1.50 to $1.90 each at API
-  prices. Set *Most proposals per idea* to 1 to spend less. It waits by itself when your usage window is nearly full.
+  prices. Set *Most proposals per idea* to 1, or *Research* to short, to spend less. It waits by itself when your usage window is nearly full.
 - **The agents run on your computer** in Claude Code's auto permission mode, with your own settings and deny rules. They get no MCP
   servers, git push, GitHub login or npm token. That guards against accidents. It is not a sandbox, so use a separate user or a
   virtual machine if you need one.
@@ -40,12 +40,13 @@ fill it in, because every agent reads it to learn who you are and what you can s
 |---|---|---|
 | Intake | none | Its own git repository. The first commit is `IDEA.md`, your words |
 | [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews | `forge/round-N/`; the proposals that survived, ranked. Often one, sometimes none, never more than the maximum you set |
+| or: short research | one researcher, one checker, in place of ProposalForge and Evidence. A setting; not yet compared with real agents, see [the test](docs/chain-test.md) | `forge/research/`, `forge/check.md` |
 | Evidence | analyst, then a verifier (twice if it found errors) | `proposals/<rank>-<slug>/PROPOSAL.md`, `evidence/` |
 | Business case | [Hormozify](https://github.com/the-abraar/hormozify) | `HORMOZIFY.md`. "Not viable" stops here unless you press *Build it anyway* |
 | Product manager | three | `docs/`: market fit, competitors, brand, requirements, test cases, PRD, roadmap, to-do |
 | Build | one coder per task, at most 8 | `app/` with `check.sh` |
 | QA and UX | one of each per round, a coder fixes in between; up to 3 rounds | `qa/`, `ux/` |
-| Decision | product manager | `GTM_DECISION.md`, `HANDOFF.md` |
+| Decision | product manager | `GTM_DECISION.md`, `HANDOFF.md`. "Go to market" is only possible when the last QA and UX round passed |
 
 - Every agent is a new process, so none judges its own work. Every step is committed.
 - Ideas run one after another. You can switch to parallel in the dashboard.
@@ -54,7 +55,7 @@ fill it in, because every agent reads it to learn who you are and what you can s
 - Close the lid whenever you like. Work stops while the computer sleeps and carries on when it wakes; an agent that was cut off starts its
   step again. After a reboot, run `npm start` and the queue continues.
 - Stop, crash or restart: finished steps are kept, and *Resume* continues from there.
-- `ideas/` and `data/` stay on your machine. Before you publish an idea's repository, remember that `forge/`, `evidence/` and
+- `ideas/` and `data/` stay on your machine, unless you share an idea. Before you publish an idea's repository, remember that `forge/`, `evidence/` and
   `HORMOZIFY.md` are your strategy, and they are in its history.
 
 ## The skills
@@ -66,6 +67,21 @@ to your own file:
 ```sh
 FORGE_SKILL=~/my/SKILL.md HORMOZIFY_SKILL=~/other/SKILL.md npm start
 ```
+
+## Cooking together
+
+Open an idea, then *Sharing*. This is optional and needs GitHub's [`gh`](https://cli.github.com), signed in.
+
+- It makes a **private** GitHub repository for that one idea. The page first lists what the others will see. You invite them by username.
+- They paste `owner/idea-name` under *Join an idea*, press *Resume*, and go on from the last finished step with their own Claude account.
+- A flag lets one kitchen cook at a time. It is freed at the end, and while an account waits for its usage window. Two hours without a sign of
+  life also free it.
+- If two people went on at the same time, one agent merges the two versions and both originals stay on branches. Nothing is ever force pushed.
+- Agents cannot push. This program does it, after each step.
+- Every agent reads your `owner.md`, and it lands in the idea's history. Tick *I may share it* when you drop the idea to keep it out.
+- Share only with people you trust: agents run the code in that repository on your computer, and on theirs.
+
+Sharing has been tested with local repositories and a stand-in for `gh`, not yet between two real people.
 
 ## With TRACON
 

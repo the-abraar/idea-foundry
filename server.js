@@ -38,6 +38,7 @@ const SETTINGS = {
   maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 5,
   stopAtUsage: (v) => Number.isInteger(v) && v >= 10 && v <= 100,
   paused: (v) => typeof v === 'boolean',
+  chain: (v) => ['long', 'short'].includes(v),
   cook: (v) => typeof v === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,39}$/u.test(v),
 };
 

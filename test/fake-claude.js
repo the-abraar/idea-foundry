@@ -39,6 +39,16 @@ const fill = (s, key) => {
   return { string: SAMPLE[key] ?? 'Sample text from the fake agent.', integer: 0, number: key === 'hormozi_score' || (key === 'score' && role === 'Product manager') ? 72 : 8, boolean: true }[s.type];
 };
 const out = fill(JSON.parse(process.argv[process.argv.indexOf('--json-schema') + 1]));
+if (role === 'Researcher') {
+  out.proposals = ['best', 'second', 'weak'].map((slug) => ({ slug, title: `Proposal "${slug}"`, one_line: SAMPLE.one_line }));
+  mkdirSync('forge/research', { recursive: true });
+  for (const { slug } of out.proposals) if (!(slug === 'weak' && idea.includes('LOSTFILE') && once('lost'))) writeFileSync(`forge/research/${slug}.md`, `# ${slug}\n`);
+}
+if (role === 'Checker') {
+  const p = (slug, rank, verdict) => ({ slug, title: `Proposal "${slug}"`, one_line: SAMPLE.one_line, rank, verdict, open_fatal: 0, scores: { novelty: 3, validity: 3, feasibility: 3, impact: 3 } });
+  out.proposals = [p('second', 2, 'advance'), p('best', 1, 'advance'), p('weak', 3, 'drop'), p('../../made-up', 4, 'advance')];
+  if (idea.includes('HOPELESS')) for (const x of out.proposals) x.verdict = 'drop';
+}
 if (role === 'Reviewer') {
   const p = (slug, rank, verdict, open_fatal = 0) => ({ ...fill(JSON.parse(process.argv[process.argv.indexOf('--json-schema') + 1]).properties.proposals.items), slug, title: `Proposal "${slug.replace(/\W/g, '')}"`, rank, verdict, open_fatal });
   out.proposals = idea.includes('HOPELESS') ? [p('bad', 1, 'drop')]

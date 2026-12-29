@@ -34,6 +34,7 @@
       <h2>How to run</h2>
       <label>Ideas <select name="mode"><option value="sequential">One after another</option><option value="parallel">In parallel</option></select></label>
       <label id="parallel-row">At the same time <input name="parallel" type="number" min="2" max="5"></label>
+      <label title="Short is much cheaper: one agent researches and another checks it, in place of the ProposalForge rounds, evidence step and verifier. An idea keeps the chain it started with.">Research <select name="chain"><option value="long">Long: ProposalForge rounds</option><option value="short">Short: research and check</option></select></label>
       <label title="An idea keeps only the proposals that survive the review: often one, sometimes none.">Most proposals per idea <input name="maxProposals" type="number" min="1" max="5"></label>
       <label>Account <select name="account"></select></label>
       <label>Model <select name="model"></select></label>
