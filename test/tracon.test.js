@@ -24,7 +24,7 @@ test('TRACON gives a stopped agent\'s work to the next one, and its token count'
   t.after(() => server.close());
   process.env.TRACON_URL = `http://127.0.0.1:${server.address().port}`;
 
-  const engine = new Engine(root, { poll: 20 });
+  const engine = new Engine(root, { poll: 20, online: async () => true });
   const idea = await engine.addIdea('FORGETFUL HOPELESS');
   while (['queued', 'running'].includes(idea.status)) await sleep(20);
   assert.equal(idea.status, 'no_survivor');

@@ -14,7 +14,7 @@ function setup() {
   const root = mkdtempSync(join(tmpdir(), 'foundry-'));
   writeFileSync(join(root, 'owner.md'), 'The owner.\n');
   const calls = () => (existsSync(join(root, 'calls.jsonl')) ? readFileSync(join(root, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse) : []);
-  return { root, engine: new Engine(root, { poll: 20 }), calls };
+  return { root, engine: new Engine(root, { poll: 20, online: async () => true }), calls };
 }
 async function settled(engine, ...ideas) {
   for (let i = 0; i < 1500; i++) {
@@ -71,7 +71,7 @@ test('a missing file is retried with the reason; a dead agent fails the idea, an
   assert.equal(next.status, 'no_survivor');
 
   writeFileSync(join(root, 'heal'), '');
-  const restarted = new Engine(root, { poll: 20 });
+  const restarted = new Engine(root, { poll: 20, online: async () => true });
   const again = restarted.ideas.get('crash');
   restarted.requeue(again);
   await settled(restarted, again);
@@ -106,6 +106,24 @@ test('sequential runs one idea at a time, parallel overlaps, stop ends the agent
   engine.stop(slow);
   await settled(engine, slow);
   assert.equal(slow.status, 'stopped');
+});
+
+test('a closed lid or lost internet does not use up the attempts', async () => {
+  const { engine, root, calls } = setup();
+  let online = false;
+  engine.online = async () => online;
+  const idea = await engine.addIdea('CRASH HOPELESS');
+  await sleep(1500);
+  assert.equal(idea.status, 'running', 'waits while offline');
+  const critics = () => calls().filter((c) => c.role === 'Critic').length;
+  assert.equal(critics(), 1, 'and starts no agents meanwhile');
+  engine.lastBeat -= 3_600_000; // asleep for an hour
+  engine.beat();
+  assert.ok(Date.now() - engine.wokeAt < 1000);
+  online = true;
+  writeFileSync(join(root, 'heal'), '');
+  await settled(engine, idea);
+  assert.equal(idea.status, 'no_survivor');
 });
 
 test('a full account blocks only itself; agents record the account and model they used', async () => {
