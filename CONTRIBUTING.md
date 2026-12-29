@@ -18,6 +18,7 @@ survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit). They are in
 | `lib/engine.js` | The order of the steps, retries, resume, usage limits, the queue |
 | `lib/claude.js` | Starts one agent, and takes push and publish access away from it |
 | `lib/skills.js` | Downloads the skills |
+| `lib/tracon.js` | Reads from TRACON, if it is there |
 | `lib/git.js` | Commits |
 | `server.js` | The local API. Only answers to localhost |
 | `public/` | The dashboard: plain HTML, CSS and JavaScript, no build step |

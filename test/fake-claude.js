@@ -7,9 +7,10 @@ const prompt = readFileSync(0, 'utf8');
 const role = prompt.match(/Your role: ([^.,\n]+)/)?.[1] ?? '';
 const say = (o) => console.log(JSON.stringify(o));
 const idea = readFileSync('IDEA.md', 'utf8');
+say({ type: 'system', subtype: 'init', session_id: 'abcd1234-0000' });
 const once = (name) => { const f = `../../${name}`; // the test's own root folder
   if (existsSync(f)) return false; writeFileSync(f, ''); return true; };
-appendFileSync('../../calls.jsonl', `${JSON.stringify({ role, idea: idea.trim(), t: Date.now(), retry: prompt.includes('An earlier attempt') })}\n`);
+appendFileSync('../../calls.jsonl', `${JSON.stringify({ role, idea: idea.trim(), t: Date.now(), retry: prompt.includes('An earlier attempt'), notes: prompt.match(/<notes>\n(.*)\n<\/notes>/)?.[1] })}\n`);
 
 if (idea.includes('LIMIT') && role === 'Developer' && once('limit')) {
   say({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.ceil(Date.now() / 1000) + 1, unifiedWindows: {} } });

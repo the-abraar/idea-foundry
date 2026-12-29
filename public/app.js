@@ -1,5 +1,6 @@
 import { splitIdeas } from './split.js';
 import { esc, markdown } from './markdown.js';
+import { dag } from './dag.js';
 
 const $ = (id) => document.getElementById(id);
 const STAGES = [['forge', 'ProposalForge'], ['evidence', 'Evidence'], ['business', 'Business case'], ['pm', 'Product manager'], ['build', 'Build'], ['test', 'QA and UX'], ['decision', 'Decision']];
@@ -9,6 +10,7 @@ const ICON = { done: '✓', warn: '!', bad: '×', running: '', wait: '', idle: '
 
 let S = null;
 let view = null; // { id, tab, pick }
+let section = 'ideas', T = { flights: [] }, flight = null, nodes = null; // TRACON: overview, chosen session, its DAG
 const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const day = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const minutes = (s) => (s.startedAt ? `${Math.max(1, Math.round(((s.status === 'running' ? S.now : s.endedAt ?? s.startedAt) - s.startedAt) / 60000))} min` : '');
@@ -27,11 +29,48 @@ async function api(path, body) {
 function paint(el, html) {
   if (el.painted === html) return;
   const focus = el.contains(document.activeElement) ? document.activeElement.dataset.act : null;
-  const scroll = [...el.querySelectorAll('.pick, .read')].map((x) => x.scrollTop);
+  const scroll = [...el.querySelectorAll('.pick, .read, .dag')].map((x) => [x.scrollTop, x.scrollLeft]);
   el.painted = html;
   el.innerHTML = html;
-  el.querySelectorAll('.pick, .read').forEach((x, i) => { x.scrollTop = scroll[i] ?? 0; });
+  el.querySelectorAll('.pick, .read, .dag').forEach((x, i) => { [x.scrollTop, x.scrollLeft] = scroll[i] ?? [0, 0]; });
   if (focus) el.querySelector(`[data-act="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+}
+
+// ---- TRACON ----
+const thousands = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
+const flightOf = (idea, step) => step.session && T.flights.find((f) => f.cwd === idea.path && f.callsign.toLowerCase().endsWith(`-${step.session.slice(0, 4)}`));
+const used = (idea, step) => { const t = flightOf(idea, step)?.tokens ?? step.tokens; return t ? `${thousands(t)} tokens` : ''; };
+const join = (...parts) => parts.filter(Boolean).join(', ');
+
+function whose(f) {
+  for (const i of S.ideas) if (i.path === f.cwd) return `${Object.values(i.steps).find((s) => flightOf(i, s) === f)?.label ?? 'Agent'} on ${i.title}`;
+  return f.cwd.split('/').slice(-2).join('/');
+}
+
+function traconPage() {
+  if (!T.running) return '<section><h2>TRACON</h2><p>TRACON is installed but not running. Start it to see live tokens, what each session is doing, and to give a stopped agent\'s work to the next one.</p><br><button class="primary" data-act="tracon-start">Start TRACON</button></section>';
+  const quota = (w) => (w ? `${Math.round(w.pct)}%${w.resetsAt ? `<div class="muted">resets ${esc(day(Date.parse(w.resetsAt)))}</div>` : ''}` : '<span class="muted">Unknown</span>');
+  const comparable = T.accounts.filter((a) => a.weekly).length > 1;
+  const accounts = T.accounts.filter((a) => a.tokens || a.fiveHour || a.weekly).map((a) => `<tr><td>${esc(a.profile || 'default')}${a.nextToUse && comparable ? '<div class="muted">Most room left</div>' : ''}</td><td>${quota(a.fiveHour)}</td><td>${quota(a.weekly)}</td><td>${thousands(a.tokens)}</td><td>${a.costUsd ? `$${a.costUsd.toFixed(2)}` : ''}</td></tr>`);
+  const sessions = T.flights.map((f) => `<tr class="${flight === f.callsign ? 'open' : ''}"><td>${esc(whose(f))}<div class="muted">${esc(f.callsign)}</div></td><td>${esc(f.state.replaceAll('_', ' '))}${f.collision ? `<div class="error">Editing the same file as ${esc(f.collision.conflictingFlight)}: ${esc(f.collision.sharedFile)}</div>` : ''}<div class="muted clip">${esc(f.doing)}</div></td>
+    <td>${thousands(f.tokens)}<div class="muted">${f.perMinute ? `${thousands(f.perMinute)} a minute` : ''}</div></td><td>${f.cost ? `$${f.cost.toFixed(2)}` : ''}</td>
+    <td><div class="actions"><button data-act="dag ${esc(f.callsign)}">Show DAG</button><button data-act="handover ${esc(f.callsign)}">Copy handover</button></div></td></tr>`);
+  const head = (...h) => `<thead><tr>${h.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead>`;
+  return `<section><div class="row"><h2>Sessions</h2><a href="${esc(T.url)}" target="_blank" rel="noreferrer">Open TRACON's own deck</a></div>
+    ${sessions.length ? `<div class="scroll"><table class="list">${head('Session', 'Now', 'Tokens', 'API price', 'Look closer')}<tbody>${sessions.join('')}</tbody></table></div>` : '<p class="muted">No session in the last half hour.</p>'}</section>
+    ${flight ? `<section id="dag-box"><div class="row"><h2>What ${esc(flight)} did</h2><button data-act="dag-close">Close</button></div>${nodes ? `<div class="dag" tabindex="0">${dag(nodes)}</div>` : '<p class="muted">TRACON no longer has this session.</p>'}</section>` : ''}
+    <section><h2>Accounts</h2><div class="scroll"><table class="list">${head('Account', '5-hour usage', '7-day usage', 'Tokens, last half hour', 'API price')}<tbody>${accounts.join('')}</tbody></table></div></section>`;
+}
+
+function nav() {
+  $('nav').hidden = !T.installed;
+  if (!T.installed) section = 'ideas';
+  const busy = T.flights.filter((f) => !['landed', 'cruising'].includes(f.state)).length;
+  const item = (id, label, small) => `<button data-act="section ${id}" ${section === id ? 'aria-current="page"' : ''}>${label}${small ? `<small>${small}</small>` : ''}</button>`;
+  paint($('nav'), item('ideas', 'Ideas', `${S.ideas.filter((i) => i.status === 'running').length} running`) + item('tracon', 'TRACON', T.running ? `${busy} active` : 'not running'));
+  $('ideas').hidden = section !== 'ideas';
+  $('tracon').hidden = section !== 'tracon';
+  if (section === 'tracon') paint($('tracon'), traconPage());
 }
 
 // ---- board ----
@@ -39,7 +78,7 @@ function stageCell(idea, proposal, stage) {
   const steps = Object.values(idea.steps).filter((s) => s.stage === stage && s.proposal === proposal?.key);
   if (!steps.length) return proposal?.outcome === 'not_viable' ? '<span class="muted">Skipped</span>' : `${icon('wait')}<span class="sr">Not started</span>`;
   const last = steps.at(-1), r = last.result;
-  if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : minutes(last));
+  if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : join(minutes(last), used(idea, last)));
   if (last.status !== 'done') return cell('bad', last.label, last.status);
   const label = {
     forge: () => { const v = steps.findLast((s) => s.result?.proposals)?.result; return v ? [idea.selected ? 'done' : 'wait', idea.selected ? `${idea.proposals.length} kept of ${v.proposals.length}` : last.label, count(steps.length, 'agent')] : ['wait', last.label]; },
@@ -99,10 +138,10 @@ function body(i) {
   const steps = Object.entries(i.steps).map(([k, s]) => {
     const p = i.proposals.find((x) => x.key === s.proposal);
     const kind = { running: 'running', done: 'done' }[s.status] ?? 'bad';
-    return `<button data-act="step ${esc(k)}" aria-current="${view.pick === k}">${cell(kind, s.label, [p?.title, minutes(s), s.commits?.length ? count(s.commits.length, 'commit') : ''].filter(Boolean).join(', '))}</button>`;
+    return `<button data-act="step ${esc(k)}" aria-current="${view.pick === k}">${cell(kind, s.label, join(p?.title, minutes(s), used(i, s), s.commits?.length ? count(s.commits.length, 'commit') : ''))}</button>`;
   });
-  const s = i.steps[view.pick];
-  return `<div class="split"><div class="pick">${steps.join('') || '<p class="muted">No agent has started.</p>'}</div><div class="read" tabindex="0">${s ? `${s.result?.summary ? `<p>${esc(s.result.summary)}</p><br>` : ''}${s.error ? `<p class="error">${esc(s.error)}</p><br>` : ''}<pre>${esc(loaded.text)}</pre>` : '<p class="muted">Choose an agent to see its work.</p>'}</div></div>`;
+  const s = i.steps[view.pick], f = s && flightOf(i, s);
+  return `<div class="split"><div class="pick">${steps.join('') || '<p class="muted">No agent has started.</p>'}</div><div class="read" tabindex="0">${s ? `${s.result?.summary ? `<p>${esc(s.result.summary)}</p><br>` : ''}${s.error ? `<p class="error">${esc(s.error)}</p><br>` : ''}${f ? `<p><button data-act="dag ${esc(f.callsign)}">Show its DAG</button></p><br>` : ''}<pre>${esc(loaded.text)}</pre>` : '<p class="muted">Choose an agent to see its work.</p>'}</div></div>`;
 }
 
 async function loadDetail() {
@@ -136,6 +175,7 @@ function header() {
 }
 
 function render() {
+  nav();
   header();
   paint($('board'), board());
   const idea = view && S.ideas.find((i) => i.id === view.id);
@@ -145,7 +185,8 @@ function render() {
 
 async function refresh() {
   try {
-    S = await api('state');
+    [S, T] = await Promise.all([api('state'), api('tracon')]);
+    nodes = flight && section === 'tracon' ? await api(`tracon/${encodeURIComponent(flight)}/trace`).then((r) => r.nodes, () => null) : null;
     await loadDetail();
     render();
   } catch (e) { $('now').textContent = `Lost contact with the server: ${e.message}`; }
@@ -164,9 +205,15 @@ document.addEventListener('click', async (e) => {
     else if (verb === 'tab') view = { ...view, tab: arg, pick: null };
     else if (verb === 'step') view = { ...view, pick: arg };
     else if (verb === 'file') view = { ...view, tab: 'files', pick: arg };
+    else if (verb === 'section') section = arg;
+    else if (verb === 'dag') { section = 'tracon'; flight = arg; }
+    else if (verb === 'dag-close') flight = null;
+    else if (verb === 'handover') { await navigator.clipboard.writeText((await api(`tracon/${encodeURIComponent(arg)}/handover`)).brief); e.target.textContent = 'Copied'; }
+    else if (verb === 'tracon-start') { await api('tracon/start', {}); e.target.textContent = 'Starting…'; }
     else await api(`ideas/${encodeURIComponent(view.id)}/${verb}`, { proposal: arg });
   } catch (err) { alert(err.message); }
   await refresh();
+  if (verb === 'dag') $('dag-box')?.scrollIntoView({ behavior: 'smooth' });
   if (verb === 'open') $('detail').scrollIntoView({ behavior: 'smooth' });
 });
 

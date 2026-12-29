@@ -14,7 +14,9 @@
   <div id="usage" class="usage"></div>
   <button id="pause" type="button"></button>
 </header>
-<main>
+<div class="shell">
+<nav id="nav" aria-label="Sections" hidden></nav>
+<main id="ideas">
   <section class="intake" aria-labelledby="drop-h">
     <form id="drop">
       <h2 id="drop-h">Drop ideas</h2>
@@ -31,7 +33,7 @@
       <h2>How to run</h2>
       <label>Ideas <select name="mode"><option value="sequential">One after another</option><option value="parallel">In parallel</option></select></label>
       <label id="parallel-row">At the same time <input name="parallel" type="number" min="2" max="5"></label>
-      <label>Proposals kept per idea <input name="maxProposals" type="number" min="1" max="3"></label>
+      <label title="An idea keeps only the proposals that survive the review: often one, sometimes none.">Most proposals per idea <input name="maxProposals" type="number" min="1" max="5"></label>
       <label>Model <select name="model"><option value="">Your default</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="fable">Fable</option></select></label>
       <label>Wait when usage reaches <span><input name="stopAtUsage" type="number" min="10" max="100"> %</span></label>
       <p class="hint">Changes apply from the next agent on.</p>
@@ -43,5 +45,7 @@
   </section>
   <section id="detail" hidden aria-labelledby="detail-h"></section>
 </main>
+<main id="tracon" hidden></main>
+</div>
 </body>
 </html>

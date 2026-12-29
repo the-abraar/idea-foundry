@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+process.env.TRACON_URL = 'http://127.0.0.1:9'; // nothing listens there
 process.env.CLAUDE_BIN = join(import.meta.dirname, 'fake-claude.js');
 const { Engine, slugify } = await import('../lib/engine.js');
 
@@ -27,11 +28,12 @@ const subjects = (engine, idea) => execFileSync('git', ['log', '--reverse', '--f
 describe('engine', { concurrency: true }, () => {
 test('one idea: ranked proposals, the money gate, fix rounds, and a commit for every file', async () => {
   const { engine } = setup();
+  engine.updateSettings({ maxProposals: 5 });
   const idea = await engine.addIdea('A bike app\nwith two lines');
   await settled(engine, idea);
   assert.equal(idea.error, null);
   assert.equal(idea.status, 'done');
-  assert.deepEqual(idea.proposals.map((p) => [p.slug, p.outcome]), [['best', 'not_viable'], ['second', 'needs_work'], ['broken', 'needs_work']]);
+  assert.deepEqual(idea.proposals.map((p) => [p.slug, p.outcome]), [['best', 'not_viable'], ['second', 'needs_work'], ['broken', 'needs_work']], 'the maximum is not a target');
   assert.ok(!idea.steps['p1.pm-market'], 'an unviable proposal is not built');
   assert.ok(idea.steps['p2.fix-1'] && idea.steps['p2.qa-2'] && !idea.steps['p2.qa-3'], 'fails QA once, is fixed, then passes');
   const log = subjects(engine, idea);
@@ -104,6 +106,14 @@ test('sequential runs one idea at a time, parallel overlaps, stop ends the agent
   engine.stop(slow);
   await settled(engine, slow);
   assert.equal(slow.status, 'stopped');
+});
+
+test('the maximum cuts the list, best first', async () => {
+  const { engine } = setup();
+  engine.updateSettings({ maxProposals: 1 });
+  const idea = await engine.addIdea('An idea');
+  await settled(engine, idea);
+  assert.deepEqual(idea.proposals.map((p) => p.slug), ['best']);
 });
 
 test('same first line gives separate repositories; odd names stay inside', async () => {

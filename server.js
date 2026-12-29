@@ -4,13 +4,14 @@ import { extname, join, sep } from 'node:path';
 import { Engine } from './lib/engine.js';
 import { killAll } from './lib/claude.js';
 import { listFiles, log } from './lib/git.js';
+import * as tracon from './lib/tracon.js';
 import { SOURCES, updateSkill } from './lib/skills.js';
 
 const PORT = Number(process.env.PORT || 4646);
 const ROOT = process.env.FOUNDRY_ROOT || import.meta.dirname;
 const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/dag.js': 'dag.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
 
 try {
   for (const key of Object.keys(SOURCES)) console.log(updateSkill(key));
@@ -30,7 +31,7 @@ const SETTINGS = {
   mode: (v) => ['sequential', 'parallel'].includes(v),
   parallel: (v) => Number.isInteger(v) && v >= 2 && v <= 5,
   model: (v) => ['', 'opus', 'sonnet', 'haiku', 'fable'].includes(v),
-  maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 3,
+  maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 5,
   stopAtUsage: (v) => Number.isInteger(v) && v >= 10 && v <= 100,
   paused: (v) => typeof v === 'boolean',
 };
@@ -73,6 +74,10 @@ async function api(req, url) {
   const route = `${req.method} ${kind}${id ? '/:id' : ''}${what ? `/${what}` : ''}`;
   switch (route) {
     case 'GET state': return state();
+    case 'GET tracon': return tracon.overview();
+    case 'POST tracon/:id': await readBody(req); if (id !== 'start') throw new Bad(404, 'Not found.'); tracon.start(); return {};
+    case 'GET tracon/:id/trace': { const nodes = await tracon.trace(id); if (!nodes) throw new Bad(404, 'TRACON no longer has this session.'); return { nodes }; }
+    case 'GET tracon/:id/handover': { const brief = await tracon.handover(id); if (!brief) throw new Bad(404, 'TRACON no longer has this session.'); return { brief }; }
     case 'POST ideas': {
       const { ideas } = await readBody(req);
       if (!Array.isArray(ideas) || !ideas.length || ideas.length > 100 || !ideas.every((i) => typeof i === 'string' && i.trim())) throw new Bad(400, 'Send 1 to 100 ideas as text.');
@@ -135,5 +140,5 @@ createServer(async (req, res) => {
   engine.tick();
 });
 
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { killAll(); process.exit(0); });
-process.on('exit', killAll);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
+process.on('exit', () => { killAll(); tracon.stop(); });

@@ -25,7 +25,7 @@ fill it in, because every agent reads it to learn who you are and what you can s
 ## Before you run it for real
 
 - **It uses a lot of tokens.** One idea is roughly 20 to 60 agent runs. The first ones we measured were $1.50 to $1.90 each at API
-  prices. Set *Proposals kept per idea* to 1 to spend less. It waits by itself when your usage window is nearly full.
+  prices. Set *Most proposals per idea* to 1 to spend less. It waits by itself when your usage window is nearly full.
 - **The agents run on your computer** in Claude Code's auto permission mode, with your own settings and deny rules. They get no MCP
   servers, git push, GitHub login or npm token. That guards against accidents. It is not a sandbox, so use a separate user or a
   virtual machine if you need one.
@@ -37,7 +37,7 @@ fill it in, because every agent reads it to learn who you are and what you can s
 | Stage | Agents | Output in `ideas/<idea>/` |
 |---|---|---|
 | Intake | none | Its own git repository. The first commit is `IDEA.md`, your words |
-| [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews | `forge/round-N/`; the top 3 proposals, ranked |
+| [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews | `forge/round-N/`; the proposals that survived, ranked. Often one, sometimes none, never more than the maximum you set |
 | Evidence | analyst, then a verifier (twice if it found errors) | `proposals/<rank>-<slug>/PROPOSAL.md`, `evidence/` |
 | Business case | [Hormozify](https://github.com/the-abraar/hormozify) | `HORMOZIFY.md`. "Not viable" stops here unless you press *Build it anyway* |
 | Product manager | three | `docs/`: market fit, competitors, brand, requirements, test cases, PRD, roadmap, to-do |
@@ -60,6 +60,19 @@ to your own file:
 ```sh
 FORGE_SKILL=~/my/SKILL.md HORMOZIFY_SKILL=~/other/SKILL.md npm start
 ```
+
+## With TRACON
+
+If [TRACON](https://github.com/the-abraar/TRACON) is installed, a side menu appears with a TRACON page in the same dashboard. Start
+TRACON from there, or run it yourself. You then get:
+
+- live token counts and cost for every agent, and for your other Claude sessions;
+- the DAG of any session: each step, how long it took, and what ran at the same time;
+- handover: when an agent dies, hits a limit or is stopped, the next one gets TRACON's brief of how far it came. You can also copy it;
+- your accounts' usage next to each other, where TRACON knows it.
+
+Idea Foundry only reads from TRACON. Answering prompts and the Hub stay in TRACON's own deck, one click away. The pause before a usage limit
+works without TRACON, because Claude Code reports it directly.
 
 ## Contributing
 
