@@ -3,11 +3,12 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+if (process.argv[2] === 'auth') { console.log('{"loggedIn":true}'); process.exit(0); }
 const prompt = readFileSync(0, 'utf8');
 const role = prompt.match(/Your role: ([^.,\n]+)/)?.[1] ?? '';
 const say = (o) => console.log(JSON.stringify(o));
 const idea = readFileSync('IDEA.md', 'utf8');
-say({ type: 'system', subtype: 'init', session_id: 'abcd1234-0000' });
+say({ type: 'system', subtype: 'init', session_id: 'abcd1234-0000', model: process.argv[process.argv.indexOf('--model') + 1] });
 const once = (name) => { const f = `../../${name}`; // the test's own root folder
   if (existsSync(f)) return false; writeFileSync(f, ''); return true; };
 appendFileSync('../../calls.jsonl', `${JSON.stringify({ role, idea: idea.trim(), t: Date.now(), retry: prompt.includes('An earlier attempt'), notes: prompt.match(/<notes>\n(.*)\n<\/notes>/)?.[1] })}\n`);

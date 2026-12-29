@@ -47,6 +47,8 @@ fill it in, because every agent reads it to learn who you are and what you can s
 
 - Every agent is a new process, so none judges its own work. Every step is committed.
 - Ideas run one after another. You can switch to parallel in the dashboard.
+- Choose the Claude account (`~/.claude`, `~/.claude-NAME`) and the exact model in the dashboard. It shows which ones each agent used, and
+  each account has its own usage limit.
 - Stop, crash or restart: finished steps are kept, and *Resume* continues from there.
 - `ideas/` and `data/` stay on your machine. Before you publish an idea's repository, remember that `forge/`, `evidence/` and
   `HORMOZIFY.md` are your strategy, and they are in its history.

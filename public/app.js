@@ -11,7 +11,11 @@ const ICON = { done: '✓', warn: '!', bad: '×', running: '', wait: '', idle: '
 let S = null;
 let view = null; // { id, tab, pick }
 let section = 'ideas', T = { flights: [] }, flight = null, nodes = null; // TRACON: overview, chosen session, its DAG
-const time = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const MODELS = [['claude-fable-5-2', 'Fable 5.2'], ['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5']];
+const OTHER = 'other';
+const modelName = (id) => MODELS.find(([m]) => m === id)?.[1] ?? id;
+const accountName = (id) => S.accounts.find((a) => a.id === id)?.name ?? id.replace(/^\./, '');
+const ranOn = (s) => (s.account ? `${s.model ? modelName(s.model) : 'default model'} on ${accountName(s.account)}` : '');
 const day = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const minutes = (s) => (s.startedAt ? `${Math.max(1, Math.round(((s.status === 'running' ? S.now : s.endedAt ?? s.startedAt) - s.startedAt) / 60000))} min` : '');
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -138,7 +142,7 @@ function body(i) {
   const steps = Object.entries(i.steps).map(([k, s]) => {
     const p = i.proposals.find((x) => x.key === s.proposal);
     const kind = { running: 'running', done: 'done' }[s.status] ?? 'bad';
-    return `<button data-act="step ${esc(k)}" aria-current="${view.pick === k}">${cell(kind, s.label, join(p?.title, minutes(s), used(i, s), s.commits?.length ? count(s.commits.length, 'commit') : ''))}</button>`;
+    return `<button data-act="step ${esc(k)}" aria-current="${view.pick === k}">${cell(kind, s.label, join(p?.title, ranOn(s), minutes(s), used(i, s), s.commits?.length ? count(s.commits.length, 'commit') : ''))}</button>`;
   });
   const s = i.steps[view.pick], f = s && flightOf(i, s);
   return `<div class="split"><div class="pick">${steps.join('') || '<p class="muted">No agent has started.</p>'}</div><div class="read" tabindex="0">${s ? `${s.result?.summary ? `<p>${esc(s.result.summary)}</p><br>` : ''}${s.error ? `<p class="error">${esc(s.error)}</p><br>` : ''}${f ? `<p><button data-act="dag ${esc(f.callsign)}">Show its DAG</button></p><br>` : ''}<pre>${esc(loaded.text)}</pre>` : '<p class="muted">Choose an agent to see its work.</p>'}</div></div>`;
@@ -159,7 +163,7 @@ async function loadDetail() {
 
 // ---- header and loop ----
 function header() {
-  const running = S.ideas.flatMap((i) => Object.values(i.steps).filter((s) => s.status === 'running').map((s) => `${s.label} on ${i.title}`));
+  const running = S.ideas.flatMap((i) => Object.values(i.steps).filter((s) => s.status === 'running').map((s) => `${s.label} on ${i.title}${s.account ? `, using ${ranOn(s)}` : ''}`));
   const queued = S.ideas.filter((i) => i.status === 'queued').length;
   const wait = S.blockedBy && `Waiting for your usage window. Continues ${day(S.blockedBy.resetsAt)}.`;
   const now = S.settings.paused ? `Paused.${running.length ? ` Finishing: ${running.join('; ')}.` : ''}` : running.length ? `Working: ${running.join('; ')}` : wait || 'Idle';
@@ -170,6 +174,11 @@ function header() {
     const w = S.usage[k], used = w.resetsAt > S.now ? Math.round(w.used) : 0;
     return `<label>${n}: ${used}%<meter min="0" max="100" high="${S.settings.stopAtUsage}" value="${used}"></meter></label>`;
   }).join(''));
+  const { account, model } = S.settings, mine = S.accounts.find((a) => a.id === account);
+  const option = ([id, label, off]) => `<option value="${esc(id)}" ${off ? 'disabled' : ''}>${esc(label)}</option>`;
+  paint($('settings').elements.account, (mine ? S.accounts : [{ id: account, name: accountName(account) }, ...S.accounts]).map((a) => option([a.id, a.signedIn === false ? `${a.name} (signed out)` : a.name, a.signedIn === false])).join(''));
+  const known = !model || MODELS.some(([id]) => id === model);
+  paint($('settings').elements.model, [['', `Account default${mine?.defaultModel ? ` (${mine.defaultModel})` : ''}`], ...MODELS, ...(known ? [] : [[model, model]]), [OTHER, 'Another model ID…']].map(option).join(''));
   for (const el of $('settings').elements) if (el !== document.activeElement) el.value = S.settings[el.name];
   $('parallel-row').hidden = S.settings.mode !== 'parallel';
 }
@@ -185,7 +194,9 @@ function render() {
 
 async function refresh() {
   try {
+    const before = S?.started;
     [S, T] = await Promise.all([api('state'), api('tracon')]);
+    if (before && before !== S.started && !$('text').value) return location.reload(); // the server was updated
     nodes = flight && section === 'tracon' ? await api(`tracon/${encodeURIComponent(flight)}/trace`).then((r) => r.nodes, () => null) : null;
     await loadDetail();
     render();
@@ -235,7 +246,9 @@ $('drop').addEventListener('submit', async (e) => {
   refresh();
 });
 $('settings').addEventListener('change', async (e) => {
-  const { name, value, type } = e.target;
+  const { name, type } = e.target;
+  let { value } = e.target;
+  if (name === 'model' && value === OTHER) value = prompt('Exact model ID, as Claude Code expects it:', S.settings.model)?.trim() ?? S.settings.model;
   try { S = await api('settings', { [name]: type === 'number' ? Number(value) : value }); } catch (err) { alert(err.message); }
   e.target.blur();
   render();

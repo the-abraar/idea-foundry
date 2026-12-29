@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { Engine } from './lib/engine.js';
+import * as accounts from './lib/accounts.js';
 import { killAll } from './lib/claude.js';
 import { listFiles, log } from './lib/git.js';
 import * as tracon from './lib/tracon.js';
@@ -30,7 +31,8 @@ class Bad extends Error { constructor(status, message) { super(message); this.st
 const SETTINGS = {
   mode: (v) => ['sequential', 'parallel'].includes(v),
   parallel: (v) => Number.isInteger(v) && v >= 2 && v <= 5,
-  model: (v) => ['', 'opus', 'sonnet', 'haiku', 'fable'].includes(v),
+  account: (v) => v === accounts.current() || accounts.list().some((a) => a.id === v && a.signedIn !== false),
+  model: (v) => typeof v === 'string' && /^([a-z0-9][\w.:[\]-]{0,80})?$/i.test(v), // never starts with a dash: it becomes a command argument
   maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 5,
   stopAtUsage: (v) => Number.isInteger(v) && v >= 10 && v <= 100,
   paused: (v) => typeof v === 'boolean',
@@ -52,9 +54,10 @@ function findIdea(id) {
   return idea;
 }
 
+const started = Date.now();
 function state() {
   return {
-    settings: engine.settings, usage: engine.usage, blockedBy: engine.blockedBy() ?? null, now: Date.now(),
+    started, accounts: accounts.list(), settings: engine.settings, usage: engine.usage[engine.settings.account] ?? {}, blockedBy: engine.blockedBy() ?? null, now: Date.now(),
     ideas: engine.sorted().map((i) => ({ ...i, path: engine.repo(i) })),
   };
 }
@@ -130,6 +133,7 @@ createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return send(200, 'application/json', JSON.stringify(await api(req, url)));
     const file = Object.hasOwn(STATIC, url.pathname) && STATIC[url.pathname];
     if (!file) throw new Bad(404, 'Not found.');
+    if (file === 'index.html') accounts.checkSignIns(); // so a reload shows an account you just signed in to
     send(200, TYPES[extname(file)], readFileSync(join(import.meta.dirname, 'public', file)));
   } catch (e) {
     if (!e.status) console.error(e);

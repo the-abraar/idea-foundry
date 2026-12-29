@@ -108,6 +108,20 @@ test('sequential runs one idea at a time, parallel overlaps, stop ends the agent
   assert.equal(slow.status, 'stopped');
 });
 
+test('a full account blocks only itself; agents record the account and model they used', async () => {
+  const { engine } = setup();
+  engine.updateSettings({ account: '.claude-a', model: 'claude-haiku-5-5' });
+  engine.onUsage('.claude-a', { unifiedWindows: { five_hour: { utilization: 0.95, resetsAt: Date.now() / 1000 + 3600 } } });
+  const idea = await engine.addIdea('HOPELESS');
+  await sleep(200);
+  assert.equal(engine.blockedBy().name, 'five_hour');
+  assert.deepEqual(idea.steps, {});
+  engine.updateSettings({ account: '.claude-b' });
+  await settled(engine, idea);
+  assert.equal(idea.status, 'no_survivor');
+  assert.deepEqual([idea.steps.developer.account, idea.steps.developer.model], ['.claude-b', 'claude-haiku-5-5']);
+});
+
 test('the maximum cuts the list, best first', async () => {
   const { engine } = setup();
   engine.updateSettings({ maxProposals: 1 });

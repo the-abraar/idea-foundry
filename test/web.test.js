@@ -40,6 +40,8 @@ test('the server refuses other sites and paths outside a repository', async (t) 
   assert.equal((await call('/api/ideas', { method: 'POST', headers: { ...json, origin: 'https://evil.example' }, body: '{"ideas":["x"]}' })).status, 403);
   assert.equal((await call('/api/ideas', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"ideas":["x"]}' })).status, 415);
   assert.equal((await call('/api/settings', { method: 'POST', headers: json, body: '{"model":"--evil"}' })).status, 400);
+  assert.equal((await call('/api/settings', { method: 'POST', headers: json, body: '{"account":"../../elsewhere"}' })).status, 400);
+  assert.equal((await call('/api/settings', { method: 'POST', headers: json, body: '{"model":"claude-opus-5-6"}' })).status, 200);
   await call('/api/settings', { method: 'POST', headers: json, body: '{"paused":true}' });
   assert.equal((await call('/api/ideas', { method: 'POST', headers: json, body: '{"ideas":["My idea"]}' })).status, 200);
   assert.match((await call('/api/ideas/my-idea/file?path=IDEA.md')).text, /My idea/);
