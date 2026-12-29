@@ -1,9 +1,9 @@
 # Flag
 
-- **Status:** free
-- **Who:** -
-- **Since (UTC):** -
-- **Working on:** -
+- **Status:** cooking
+- **Who:** Momo
+- **Since (UTC):** 2026-12-29 21:42
+- **Working on:** time-left, kitchen-names, kitchen-shared, chain-shorter (code only), repo-beautiful
 
 ## How to use it
 
