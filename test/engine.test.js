@@ -11,7 +11,7 @@ process.env.CLAUDE_BIN = join(import.meta.dirname, 'fake-claude.js');
 const { Engine, slugify } = await import('../lib/engine.js');
 
 function setup() {
-  const root = mkdtempSync(join(tmpdir(), 'foundry-'));
+  const root = mkdtempSync(join(tmpdir(), 'kitchen-'));
   writeFileSync(join(root, 'owner.md'), 'The owner.\n');
   const calls = () => (existsSync(join(root, 'calls.jsonl')) ? readFileSync(join(root, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse) : []);
   return { root, engine: new Engine(root, { poll: 20, online: async () => true }), calls };
@@ -50,6 +50,16 @@ test('one idea: ranked proposals, the money gate, fix rounds, and a commit for e
   assert.equal(idea.proposals[0].outcome, 'needs_work', 'the owner can build it anyway');
   assert.ok(idea.steps['p2.fix-cycle-1'] && idea.steps['p2.decide-1']);
   assert.equal(idea.steps['p2.build-1'].startedAt, before, 'finished steps are not run again');
+});
+
+test('"go to market" is not possible while QA fails', async () => {
+  const { engine } = setup();
+  engine.updateSettings({ mode: 'parallel' });
+  const good = await engine.addIdea('EAGER'), bad = await engine.addIdea('EAGER BUGGY'); // the agent says "gtm" whenever it may
+  await settled(engine, good, bad);
+  assert.equal(good.proposals[1].outcome, 'gtm');
+  assert.ok(bad.steps['p2.qa-3'] && !bad.steps['p2.qa-4']);
+  assert.equal(bad.proposals[1].outcome, 'needs_work');
 });
 
 test('no survivor ends the run', async () => {

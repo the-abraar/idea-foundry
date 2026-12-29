@@ -1,6 +1,7 @@
 import { splitIdeas } from './split.js';
 import { esc, markdown } from './markdown.js';
 import { dag } from './dag.js';
+import { kitchenLine, timeLeft, WINDOWS } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const STAGES = [['forge', 'ProposalForge'], ['evidence', 'Evidence'], ['business', 'Business case'], ['pm', 'Product manager'], ['build', 'Build'], ['test', 'QA and UX'], ['decision', 'Decision']];
@@ -79,10 +80,10 @@ function nav() {
 
 // ---- board ----
 function stageCell(idea, proposal, stage) {
-  const steps = Object.values(idea.steps).filter((s) => s.stage === stage && s.proposal === proposal?.key);
+  const entries = Object.entries(idea.steps).filter(([, s]) => s.stage === stage && s.proposal === proposal?.key), steps = entries.map(([, s]) => s);
   if (!steps.length) return proposal?.outcome === 'not_viable' ? '<span class="muted">Skipped</span>' : `${icon('wait')}<span class="sr">Not started</span>`;
   const last = steps.at(-1), r = last.result;
-  if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : join(minutes(last), used(idea, last)));
+  if (last.status === 'running') return cell('running', last.label, S.blockedBy ? 'waiting' : join(kitchenLine(entries.at(-1)[0], last), minutes(last), used(idea, last)));
   if (last.status !== 'done') return cell('bad', last.label, last.status);
   const label = {
     forge: () => { const v = steps.findLast((s) => s.result?.proposals)?.result; return v ? [idea.selected ? 'done' : 'wait', idea.selected ? `${idea.proposals.length} kept of ${v.proposals.length}` : last.label, count(steps.length, 'agent')] : ['wait', last.label]; },
@@ -163,16 +164,16 @@ async function loadDetail() {
 
 // ---- header and loop ----
 function header() {
-  const running = S.ideas.flatMap((i) => Object.values(i.steps).filter((s) => s.status === 'running').map((s) => `${s.label} on ${i.title}${s.account ? `, using ${ranOn(s)}` : ''}`));
+  const running = S.ideas.flatMap((i) => Object.entries(i.steps).filter(([, s]) => s.status === 'running')
+    .map(([k, s]) => `<span aria-hidden="true">${esc(kitchenLine(k, s))}: </span>${esc(`${STAGES.find(([id]) => id === s.stage)?.[1] ?? 'Merge'} (${s.label})`)} on ${esc(i.title)}${s.account ? `, using ${esc(ranOn(s))}` : ''}`));
   const queued = S.ideas.filter((i) => i.status === 'queued').length;
   const wait = S.blockedBy && `Waiting for your usage window. Continues ${day(S.blockedBy.resetsAt)}.`;
-  const now = S.settings.paused ? `Paused.${running.length ? ` Finishing: ${running.join('; ')}.` : ''}` : running.length ? `Working: ${running.join('; ')}` : wait || 'Idle';
-  $('now').textContent = now + (queued ? ` (${queued} queued)` : '');
+  const now = S.settings.paused ? `Paused.${running.length ? ` Finishing: ${running.join('; ')}.` : ''}` : running.length ? running.join('; ') : wait || 'Idle';
+  paint($('now'), now + (queued ? ` (${queued} queued)` : ''));
   $('pause').textContent = S.settings.paused ? 'Continue' : 'Pause';
-  const names = { five_hour: '5-hour usage', seven_day: '7-day usage' };
-  paint($('usage'), Object.entries(names).filter(([k]) => S.usage[k]).map(([k, n]) => {
+  paint($('usage'), Object.entries(WINDOWS).filter(([k]) => S.usage[k]).map(([k, { name }]) => {
     const w = S.usage[k], used = w.resetsAt > S.now ? Math.round(w.used) : 0;
-    return `<label>${n}: ${used}%<meter min="0" max="100" high="${S.settings.stopAtUsage}" value="${used}"></meter></label>`;
+    return `<label>${name}: ${used}%<span>${timeLeft(k, w.resetsAt, S.now)}</span><meter min="0" max="100" high="${S.settings.stopAtUsage}" value="${used}"></meter></label>`;
   }).join(''));
   const { account, model } = S.settings, mine = S.accounts.find((a) => a.id === account);
   const option = ([id, label, off]) => `<option value="${esc(id)}" ${off ? 'disabled' : ''}>${esc(label)}</option>`;

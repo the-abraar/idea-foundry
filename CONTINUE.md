@@ -14,7 +14,7 @@ You need git, Node 22+ (23.6+ for TRACON) and a signed-in Claude Code, on macOS 
 
 ---
 
-You are taking over Idea Kitchen (the app still says "Idea Foundry"). Another agent built the first version and stopped because its owner ran out of tokens. Work as a careful senior engineer: the smallest change that fully does the job, proved by a test.
+You are taking over Idea Kitchen. Another agent built the first version and stopped because its owner ran out of tokens. Work as a careful senior engineer: the smallest change that fully does the job, proved by a test.
 
 ## 1. Get ready
 

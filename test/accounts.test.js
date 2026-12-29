@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { current, envFor, list } from '../lib/accounts.js';
 
 test('accounts are found, and choosing one changes only what decides the account', () => {
-  const home = mkdtempSync(join(tmpdir(), 'foundry-home-'));
+  const home = mkdtempSync(join(tmpdir(), 'kitchen-home-'));
   for (const d of ['.claude', '.claude-work', '.claude-old', '.claudette']) mkdirSync(join(home, d));
   writeFileSync(join(home, '.claude.json'), '{"oauthAccount":{}}');
   writeFileSync(join(home, '.claude-work/.claude.json'), '{"oauthAccount":{}}');

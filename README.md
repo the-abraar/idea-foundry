@@ -1,6 +1,6 @@
-# Idea Foundry
+# Idea Kitchen
 
-> Becoming **Idea Kitchen**. Picking up the work? Open Claude Code in this folder and say "continue", or read [CONTINUE.md](CONTINUE.md).
+> Picking up the work? Open Claude Code in this folder and say "continue", or read [CONTINUE.md](CONTINUE.md).
 
 **Paste rough ideas. Get back tested products, or a clear reason not to build them.**
 
@@ -77,7 +77,7 @@ downloads it (it needs Node 23.6+ and is tested on macOS only). Start it from it
 - handover: when an agent dies, hits a limit or is stopped, the next one gets TRACON's brief of how far it came. You can also copy it;
 - your accounts' usage next to each other, where TRACON knows it.
 
-Idea Foundry only reads from TRACON. Answering prompts and the Hub stay in TRACON's own deck, one click away. The pause before a usage limit
+Idea Kitchen only reads from TRACON. Answering prompts and the Hub stay in TRACON's own deck, one click away. The pause before a usage limit
 works without TRACON, because Claude Code reports it directly.
 
 ## Contributing

@@ -8,7 +8,7 @@ const prompt = readFileSync(0, 'utf8');
 const role = prompt.match(/Your role: ([^.,\n]+)/)?.[1] ?? '';
 const say = (o) => console.log(JSON.stringify(o));
 const idea = readFileSync('IDEA.md', 'utf8');
-say({ type: 'system', subtype: 'init', session_id: 'abcd1234-0000', model: process.argv[process.argv.indexOf('--model') + 1] });
+say({ type: 'system', subtype: 'init', session_id: 'abcd1234-0000', model: process.argv.includes('--model') ? process.argv[process.argv.indexOf('--model') + 1] : 'claude-opus-5-6' });
 const once = (name) => { const f = `../../${name}`; // the test's own root folder
   if (existsSync(f)) return false; writeFileSync(f, ''); return true; };
 appendFileSync('../../calls.jsonl', `${JSON.stringify({ role, idea: idea.trim(), t: Date.now(), retry: prompt.includes('An earlier attempt'), notes: prompt.match(/<notes>\n(.*)\n<\/notes>/)?.[1] })}\n`);
@@ -41,7 +41,7 @@ if (role === 'Reviewer') {
     : [p('../../second', 2, 'advance'), p('best', 1, prompt.includes('round 1') ? 'revise' : 'advance'), p('poor', 3, 'drop'), p('broken', 4, 'revise', prompt.includes('round 1') ? 1 : 0)];
 }
 if (role === 'decide whether building this makes financial sense' && prompt.includes('(slug best)')) out.viable = 'no';
-if (role === 'QA' && prompt.includes('round 1')) { out.verdict = 'fail'; out.bugs = [{ severity: 'blocker', title: 'it breaks' }]; }
-if (role === 'Product manager' && 'decision' in out) out.decision = 'needs_work';
+if (role === 'QA' && (prompt.includes('round 1') || idea.includes('BUGGY'))) { out.verdict = 'fail'; out.bugs = [{ severity: 'blocker', title: 'it breaks' }]; }
+if (role === 'Product manager' && 'decision' in out && !idea.includes('EAGER')) out.decision = 'needs_work';
 say({ type: 'assistant', message: { content: [{ type: 'text', text: `I am ${role}` }] } });
 say({ type: 'result', is_error: false, structured_output: out, total_cost_usd: 0.01 });

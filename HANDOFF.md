@@ -36,7 +36,6 @@ You paste rough ideas. Each becomes its own git repository, and a chain of AI ag
 - That agent also started seven Claude runs of its own, about $14 that the dashboard could not see. A rule in `lib/roles.js` now forbids it. It is only a rule, not a lock.
 - A deny rule for `git push` did not stop a push, because a user's own hook can rewrite commands. That is why `lib/claude.js` blocks pushing through the environment.
 - The agents are not in a sandbox. A reviewer got a browser working in Anthropic's sandbox runtime, with limits; a signed-in agent in there is untested.
-- The last agent can answer "go to market" even after three failed QA rounds. Nothing in the code stops it yet.
 
 ## The dogfood run
 

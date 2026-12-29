@@ -19,8 +19,8 @@ a { color: var(--accent); }
 .brand { flex: 1 1 320px; min-width: 0; } .brand p { color: var(--ink-2); overflow-wrap: anywhere; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .usage:empty { display: none; }
-.usage { display: flex; gap: 20px; font-size: 13px; color: var(--ink-2); }
-.usage meter { display: block; width: 130px; height: 10px; }
+.usage { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-2); }
+.usage label span { display: block; } .usage meter { display: block; width: 130px; height: 10px; }
 main { flex: 1; min-width: 0; max-width: 1500px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
 
 .shell { display: flex; }
@@ -44,7 +44,7 @@ textarea { width: 100%; resize: vertical; padding: 10px 12px; margin-top: 6px; }
 #settings input { width: 68px; padding: 4px 8px; } #settings select { padding: 4px 8px; }
 .hint, .muted { color: var(--ink-2); font-size: 13px; } .error { color: var(--bad); white-space: pre-line; overflow-wrap: anywhere; }
 
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; position: relative; } /* relative: keeps .sr labels from widening the page */
 table { border-collapse: collapse; }
 #board { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 #board table { width: 100%; min-width: 1060px; }

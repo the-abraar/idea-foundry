@@ -9,10 +9,10 @@ import * as tracon from './lib/tracon.js';
 import { SOURCES, updateSkill } from './lib/skills.js';
 
 const PORT = Number(process.env.PORT || 4646);
-const ROOT = process.env.FOUNDRY_ROOT || import.meta.dirname;
+const ROOT = process.env.KITCHEN_ROOT || import.meta.dirname;
 const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/dag.js': 'dag.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/dag.js': 'dag.js', '/words.js': 'words.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
 
 try {
   for (const key of Object.keys(SOURCES)) console.log(updateSkill(key));
@@ -141,7 +141,7 @@ createServer(async (req, res) => {
     send(e.status ?? 500, 'application/json', JSON.stringify({ error: e.message }));
   }
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`Idea Foundry: http://localhost:${PORT}`);
+  console.log(`Idea Kitchen: http://localhost:${PORT}`);
   engine.tick();
 });
 

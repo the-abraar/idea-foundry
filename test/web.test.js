@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { splitIdeas } from '../public/split.js';
 import { markdown } from '../public/markdown.js';
+import { kitchenLine, timeLeft } from '../public/words.js';
 
 test('splitting a paste into ideas', () => {
   assert.deepEqual(splitIdeas(''), []);
@@ -22,9 +23,23 @@ test('markdown escapes what agents quote from the web', () => {
   assert.match(html, /<ul><li>one<\/li><li>two<\/li><\/ul>/);
 });
 
+test('time left in a usage window, around a reset', () => {
+  const now = 1_800_000_000_000, h = 3_600_000;
+  const cases = [['five_hour', 3.5 * h, '3.5 of 5 hours left'], ['five_hour', 5 * h, '5 of 5 hours left'], ['five_hour', 1000, '1 min left'],
+    ['five_hour', 0, '5 of 5 hours left'], ['five_hour', -1000, '5 of 5 hours left'], ['seven_day', 100.8 * h, '4.2 of 7 days left'], ['seven_day', 6.5 * h, '6.5 hours left'], ['seven_day', -h, '7 of 7 days left']];
+  for (const [key, left, text] of cases) assert.equal(timeLeft(key, now + left, now), text);
+});
+
+test('an agent keeps its kitchen line; a fix is not a build', () => {
+  const step = { stage: 'build', startedAt: 1_800_000_000_000 };
+  assert.equal(kitchenLine('p1.build-1', step), kitchenLine('p1.build-1', { ...step }));
+  assert.match(kitchenLine('p1.fix-1', step), /Glazing|salt/);
+  assert.match(kitchenLine('p1.build-1', step), /Baking|Frying|momos|dough/);
+});
+
 test('the server refuses other sites and paths outside a repository', async (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'foundry-web-')), port = 4700 + (process.pid % 200);
-  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, FOUNDRY_ROOT: root, CLAUDE_BIN: 'false', TRACON_URL: 'http://127.0.0.1:9', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md' } });
+  const root = mkdtempSync(join(tmpdir(), 'kitchen-web-')), port = 4700 + (process.pid % 200);
+  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, KITCHEN_ROOT: root, CLAUDE_BIN: 'false', TRACON_URL: 'http://127.0.0.1:9', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md' } });
   t.after(() => child.kill());
   await new Promise((r) => child.stdout.on('data', (d) => String(d).includes('http://localhost') && r()));
   const call = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {

@@ -1,4 +1,4 @@
 #!/bin/sh
-# Active only for agents the foundry starts (see lib/claude.js). The owner's own pushes are untouched.
-echo "Idea Foundry: agents may not push. The owner publishes." >&2
+# Active only for agents the kitchen starts (see lib/claude.js). The owner's own pushes are untouched.
+echo "Idea Kitchen: agents may not push. The owner publishes." >&2
 exit 1

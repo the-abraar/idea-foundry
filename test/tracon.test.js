@@ -12,7 +12,7 @@ const { Engine } = await import('../lib/engine.js');
 const tracon = await import('../lib/tracon.js');
 
 test('TRACON gives a stopped agent\'s work to the next one, and its token count', async (t) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'foundry-tracon-')));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'kitchen-tracon-')));
   writeFileSync(join(root, 'owner.md'), 'x');
   const flight = (cwd, flightCallsign, totalTokens) => ({ cwd, flightCallsign, flightState: 'landed', subagents: [], fuelMetrics: { totalTokens, burnRatePerMin: 0 } });
   const server = createServer((req, res) => {
