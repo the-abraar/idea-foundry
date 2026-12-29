@@ -16,6 +16,7 @@ const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js'
 
 try {
   for (const key of Object.keys(SOURCES)) console.log(updateSkill(key));
+  console.log(tracon.download());
 } catch (e) { console.error(e.message); process.exit(1); }
 
 mkdirSync(ROOT, { recursive: true });

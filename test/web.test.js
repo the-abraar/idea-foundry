@@ -24,7 +24,7 @@ test('markdown escapes what agents quote from the web', () => {
 
 test('the server refuses other sites and paths outside a repository', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'foundry-web-')), port = 4700 + (process.pid % 200);
-  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, FOUNDRY_ROOT: root, CLAUDE_BIN: 'false', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md' } });
+  const child = spawn(process.execPath, [join(import.meta.dirname, '../server.js')], { env: { ...process.env, PORT: port, FOUNDRY_ROOT: root, CLAUDE_BIN: 'false', TRACON_URL: 'http://127.0.0.1:9', FORGE_SKILL: 'README.md', HORMOZIFY_SKILL: 'README.md' } });
   t.after(() => child.kill());
   await new Promise((r) => child.stdout.on('data', (d) => String(d).includes('http://localhost') && r()));
   const call = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {

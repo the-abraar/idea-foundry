@@ -4,7 +4,7 @@
   "description": "Paste rough ideas. A chain of AI agents argues them out, checks the money, writes the PRD, builds, tests, and tells you whether to launch.",
   "private": true,
   "license": "MIT",
-  "repository": "github:the-abraar/idea-foundry",
+  "repository": "github:the-abraar/idea-kitchen",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

@@ -1,5 +1,7 @@
 # Idea Foundry
 
+> Becoming **Idea Kitchen**. Picking up the work? Open Claude Code in this folder and say "continue", or read [CONTINUE.md](CONTINUE.md).
+
 **Paste rough ideas. Get back tested products, or a clear reason not to build them.**
 
 A chain of AI agents argues each idea out, checks whether the money works, writes the PRD, builds it, tests it, and then a
@@ -14,7 +16,7 @@ product manager agent says "go to market", "needs work" or "do not go on". Then 
 You need Node 22+, git, and macOS or Linux. There is nothing to install.
 
 ```sh
-git clone https://github.com/the-abraar/idea-foundry && cd idea-foundry
+git clone https://github.com/the-abraar/idea-kitchen && cd idea-kitchen
 npm run demo     # http://localhost:4647, a fake agent, no account and no tokens
 npm start        # http://localhost:4646, the real thing
 ```
@@ -67,8 +69,8 @@ FORGE_SKILL=~/my/SKILL.md HORMOZIFY_SKILL=~/other/SKILL.md npm start
 
 ## With TRACON
 
-If [TRACON](https://github.com/the-abraar/TRACON) is installed, a side menu appears with a TRACON page in the same dashboard. Start
-TRACON from there, or run it yourself. You then get:
+[TRACON](https://github.com/the-abraar/TRACON) gets its own page in the side menu. If you have not installed it, the first `npm start`
+downloads it (it needs Node 23.6+ and is tested on macOS only). Start it from its page; the first time takes about a minute. You then get:
 
 - live token counts and cost for every agent, and for your other Claude sessions;
 - the DAG of any session: each step, how long it took, and what ran at the same time;
