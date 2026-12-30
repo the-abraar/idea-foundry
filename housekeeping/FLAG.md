@@ -1,9 +1,9 @@
 # Flag
 
-- **Status:** free
-- **Who:** -
-- **Since (UTC):** -
-- **Working on:** -
+- **Status:** cooking
+- **Who:** Momo
+- **Since (UTC):** 2026-12-30 15:59
+- **Working on:** opening the kitchen on a public address, with a password
 
 ## How to use it
 
