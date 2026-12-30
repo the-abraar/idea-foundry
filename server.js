@@ -13,7 +13,7 @@ const PORT = Number(process.env.PORT || 4646);
 const ROOT = process.env.KITCHEN_ROOT || import.meta.dirname;
 const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/dag.js': 'dag.js', '/words.js': 'words.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/split.js': 'split.js', '/markdown.js': 'markdown.js', '/dag.js': 'dag.js', '/words.js': 'words.js', '/housekeeping.js': 'housekeeping.js', '/style.css': 'style.css', '/icon.svg': 'icon.svg' };
 
 try {
   for (const key of Object.keys(SOURCES)) console.log(updateSkill(key));
@@ -38,7 +38,9 @@ const SETTINGS = {
   maxProposals: (v) => Number.isInteger(v) && v >= 1 && v <= 5,
   stopAtUsage: (v) => Number.isInteger(v) && v >= 10 && v <= 100,
   paused: (v) => typeof v === 'boolean',
-  chain: (v) => ['long', 'short'].includes(v),
+  chain: (v) => ['pm', 'long', 'short'].includes(v),
+  pmModel: (v) => SETTINGS.model(v),
+  maxAgents: (v) => Number.isInteger(v) && v >= 5 && v <= 1000,
   cook: (v) => typeof v === 'string' && /^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,39}$/u.test(v),
 };
 
@@ -50,6 +52,12 @@ async function readBody(req) {
     if (text.length > 2_000_000) throw new Bad(413, 'That is too much text for one drop.');
   }
   try { return JSON.parse(text); } catch { throw new Bad(400, 'That is not valid JSON.'); }
+}
+
+function words(text) {
+  if (typeof text !== 'string' || !text.trim()) throw new Bad(400, 'Write something first.');
+  if (text.length > 20_000) throw new Bad(400, 'That is too long. Send at most 20,000 characters at a time.');
+  return text.trim();
 }
 
 function findIdea(id) {
@@ -82,8 +90,8 @@ const tell = (promise) => promise.catch((e) => { throw e.status ? e : new Bad(40
 const started = Date.now();
 function state() {
   return {
-    started, accounts: accounts.list(), settings: engine.settings, usage: engine.usage[engine.settings.account] ?? {}, blockedBy: engine.blockedBy() ?? null, now: Date.now(),
-    ideas: engine.sorted().map((i) => ({ ...i, path: engine.repo(i) })),
+    started, accounts: accounts.list(), settings: engine.settings, usage: engine.usage[engine.settings.account] ?? {}, blockedBy: engine.blockedBy() ?? null, now: Date.now(), memory: engine.memory,
+    ideas: engine.sorted().map((i) => ({ ...i, path: engine.repo(i), doing: engine.doing.get(i.id) ?? '', thinking: engine.thinking.has(i.id) })),
   };
 }
 
@@ -130,9 +138,21 @@ async function api(req, url) {
       if (what === 'override') idea.overrides[p.key] = true;
       else idea.extraCycles[p.key] = (idea.extraCycles[p.key] ?? 0) + 1;
       p.outcome = null;
+      engine.tell(idea, 'button', what === 'override' ? `Build "${p.title}" anyway.` : `Run another fix and test round for "${p.title}".`);
       engine.requeue(idea);
       return {};
     }
+    // The owner can add to an idea and talk to its PM at any time. There is no route that changes or removes a text.
+    case 'POST ideas/:id/message': engine.tell(findIdea(id), 'message', words((await readBody(req)).text)); return {};
+    case 'POST ideas/:id/append': engine.tell(findIdea(id), 'addition', words((await readBody(req)).text)); return {};
+    case 'POST ideas/:id/answer': {
+      const { question, text } = await readBody(req), idea = findIdea(id), answer = words(text);
+      if (!idea.pm.questions.some((q) => q.id === question && q.state === 'open')) throw new Bad(409, 'This question is already settled.');
+      engine.answer(idea, question, answer);
+      return {};
+    }
+    case 'POST ideas/:id/forget': engine.forget(findIdea(id), (await readBody(req)).memory); return {};
+    case 'POST ideas/:id/nudge': { await readBody(req); const idea = findIdea(id); idea.pm.error = null; engine.talk(idea).catch((e) => console.error(e)); return {}; }
     case 'POST join': {
       const { repo, name } = await readBody(req), full = share.repoName(repo);
       if (!full) throw new Bad(400, 'Give the repository as owner/name or its github.com address.');

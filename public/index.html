@@ -15,12 +15,12 @@
   <button id="pause" type="button"></button>
 </header>
 <div class="shell">
-<nav id="nav" aria-label="Sections" hidden></nav>
+<nav id="nav" aria-label="Sections"></nav>
 <main id="ideas">
   <section class="intake" aria-labelledby="drop-h">
     <form id="drop">
       <h2 id="drop-h">Drop ideas</h2>
-      <label for="text">One idea, or many. Start a list, or put a line of <code>---</code> between them.</label>
+      <label for="text">One idea, or many. Start a list, or put a line of <code>---</code> between them. After you press Start the text is fixed; you can add to it in Housekeeping.</label>
       <textarea id="text" rows="6" placeholder="1. An app that…&#10;2. A service for…"></textarea>
       <div class="row">
         <span><label class="check"><input type="checkbox" id="single"> Treat it all as one idea</label><br>
@@ -34,10 +34,12 @@
       <h2>How to run</h2>
       <label>Ideas <select name="mode"><option value="sequential">One after another</option><option value="parallel">In parallel</option></select></label>
       <label id="parallel-row">At the same time <input name="parallel" type="number" min="2" max="5"></label>
-      <label title="Short is much cheaper: one agent researches and another checks it, in place of the ProposalForge rounds, evidence step and verifier. An idea keeps the chain it started with.">Research <select name="chain"><option value="long">Long: ProposalForge rounds</option><option value="short">Short: research and check</option></select></label>
+      <label title="Short is much cheaper: one agent researches and another checks it, in place of the ProposalForge rounds, evidence step and verifier. An idea keeps the chain it started with.">Research <select name="chain"><option value="pm">The PM chooses</option><option value="long">Long: ProposalForge rounds</option><option value="short">Short: research and check</option></select></label>
       <label title="An idea keeps only the proposals that survive the review: often one, sometimes none.">Most proposals per idea <input name="maxProposals" type="number" min="1" max="5"></label>
       <label>Account <select name="account"></select></label>
-      <label>Model <select name="model"></select></label>
+      <label title="A model you choose here is used for every agent, and the PM cannot change it.">Agents' model <select name="model"></select></label>
+      <label>PM's model <select name="pmModel"></select></label>
+      <label title="The PM decides how many rounds there are. When an idea reaches this many agent runs, it stops and asks you.">Ask me after <span><input name="maxAgents" type="number" min="5" max="1000"> agent runs</span></label>
       <label>Wait when usage reaches <span><input name="stopAtUsage" type="number" min="10" max="100"> %</span></label>
       <p class="hint">Changes apply from the next agent on.</p>
     </form>
@@ -57,6 +59,35 @@
     <div class="scroll" id="board"></div>
   </section>
   <section id="detail" hidden aria-labelledby="detail-h"></section>
+</main>
+<main id="housekeeping" hidden>
+  <p id="hk-empty" class="muted">Drop an idea first. Its PM then reports here, and you can talk to it at any time.</p>
+  <div id="hk-cards">
+    <div id="hk-picker" role="group" aria-label="Choose an idea"></div>
+    <section id="hk-questions" class="card" aria-label="Questions for you"></section>
+    <section class="card" id="hk-talk" aria-labelledby="hk-talk-h">
+      <h2 id="hk-talk-h">Talk to the PM</h2>
+      <ol id="hk-chat" class="plain" role="log" tabindex="0" aria-label="Conversation"></ol>
+      <form id="hk-say">
+        <label class="sr" for="hk-text">Message to the PM</label>
+        <textarea id="hk-text" name="text" rows="3" maxlength="20000" required placeholder="Write to the PM"></textarea>
+        <div class="row"><span class="muted">Enter sends, Shift+Enter makes a new line</span><button class="primary" type="submit">Send</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+      <div id="hk-memory"></div>
+    </section>
+    <section id="hk-status" class="card" aria-label="Status"></section>
+    <section id="hk-decisions" class="card" aria-label="Decisions"></section>
+    <section class="card" id="hk-idea" aria-label="Your idea">
+      <div id="hk-plan"></div>
+      <form id="hk-add">
+        <label for="hk-more">Add to the idea</label>
+        <textarea id="hk-more" name="text" rows="3" maxlength="20000" required placeholder="Something new, or something you want different"></textarea>
+        <div class="row"><span class="muted">The PM decides whether to stop the current work for it</span><button type="submit">Add</button></div>
+        <p class="error" role="alert"></p>
+      </form>
+    </section>
+  </div>
 </main>
 <main id="tracon" hidden></main>
 </div>

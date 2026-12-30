@@ -103,3 +103,22 @@ test('the server refuses other sites and paths outside a repository', async (t) 
   assert.match((await call('/api/ideas/my-idea/file?path=IDEA.md')).text, /My idea/);
   for (const p of ['../../owner.md', '.git/config', '/etc/hosts']) assert.equal((await call(`/api/ideas/my-idea/file?path=${encodeURIComponent(p)}`)).status, 404);
 });
+
+test('housekeeping through the page: write, add, answer; nothing that was sent can be changed', async (t) => {
+  const { root, post, call } = await serve(t, { CLAUDE_BIN: join(import.meta.dirname, 'fake-claude.js') });
+  const idea = async () => JSON.parse((await call('/api/state')).text).ideas[0];
+  const until = async (ok) => { for (let i = 0; i < 500; i++) { const x = await idea(); if (ok(x)) return x; await new Promise((r) => setTimeout(r, 50)); } throw new Error('timed out'); };
+  const question = { question: 'Go?', why: '', options: ['Yes'], meanwhile: '', urgency: 'now', importance: 'vital', pause: true };
+  await post('/api/ideas', { ideas: [`HOPELESS\nAT developer ${JSON.stringify({ questions: [question] })}`] });
+  const { id, pm } = await until((i) => i.status === 'waiting');
+  for (const text of ['', '  ', 5, 'x'.repeat(20_001)]) assert.equal((await post(`/api/ideas/${id}/append`, { text })).status, 400);
+  assert.equal((await post(`/api/ideas/${id}/append`, { text: 'In Bangla' })).status, 200);
+  assert.equal((await post(`/api/ideas/${id}/message`, { text: 'Hello' })).status, 200);
+  await until((i) => i.pm.chat.some((c) => c.who === 'pm') && !i.pm.inbox.length && !i.thinking);
+  assert.equal((await post(`/api/ideas/${id}/answer`, { question: 'q-00000000', text: 'Yes' })).status, 409);
+  assert.equal((await post(`/api/ideas/${id}/answer`, { question: pm.questions[0].id, text: 'Yes' })).status, 200);
+  assert.equal((await post(`/api/ideas/${id}/answer`, { question: pm.questions[0].id, text: 'No' })).status, 409);
+  await until((i) => i.status === 'no_survivor');
+  assert.ok(existsSync(join(root, 'ideas', id, 'additions/1.md')));
+  assert.equal((await post('/api/settings', { pmModel: '--evil' })).status, 400);
+});

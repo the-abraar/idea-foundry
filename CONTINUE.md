@@ -18,10 +18,10 @@ You are taking over Idea Kitchen. Another agent built the first version and stop
 
 ## 1. Get ready
 
-1. `git pull`. Read `HANDOFF.md`, `CONTRIBUTING.md` and all of `housekeeping/`. Then read the code: `lib/engine.js` first, then `lib/roles.js`, `lib/share.js`, `lib/progress.js`, `server.js`, `public/app.js`. It is small; read it whole.
+1. `git pull`. Read `HANDOFF.md`, `CONTRIBUTING.md` and all of `housekeeping/`. Then read the code: `lib/engine.js` first, then `lib/desk.js`, `lib/manager.js`, `lib/changes.js`, `lib/roles.js`, `lib/share.js`, `lib/progress.js`, `server.js`, `public/app.js`. It is small; read it whole.
 2. Take the flag as `housekeeping/FLAG.md` says. If someone else has it, tell your person who and since when, and stop.
 3. Prove that the start is healthy, before any change:
-   - `npm test`: about 35 tests pass in about a minute, with no network and no tokens.
+   - `npm test`: about 50 tests pass in about a minute, with no network and no tokens.
    - `npm run demo`: open http://localhost:4647, paste three ideas as a list, and watch them move. A fake agent does the work. Stop it afterwards.
    - `npm start`: downloads ProposalForge, Hormozify and TRACON, makes `owner.md`, and serves http://localhost:4646. It starts no agent until you drop an idea.
    If something fails, fix that first and write it in the log.

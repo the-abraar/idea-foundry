@@ -13,6 +13,7 @@ You paste rough ideas. Each becomes its own git repository, and a chain of AI ag
 | Whole pipeline: queue, parallel mode, retries, resume, usage limits, stop, sleep, lost internet | Covered by `npm test` with a fake agent |
 | ProposalForge stage and evidence step | Ran with real agents |
 | Verifier, business case, product manager, build, QA, UX, decision | **Never finished with real agents** |
+| The PM and the Housekeeping page | Tested with a fake PM and in a browser. **No real Claude has been the PM yet**, so the prompt in `lib/manager.js` is unproven |
 | TRACON page: sessions, DAG, tokens | Used with a real TRACON on macOS |
 | Sharing: flag, continue elsewhere, merge, housekeeping | Tested with local bare repositories, two kitchens on one computer and a fake `gh`. **Never with real GitHub or two people** |
 | Merge agent and short research chain | Tested with the fake agent only |
@@ -36,7 +37,12 @@ You paste rough ideas. Each becomes its own git repository, and a chain of AI ag
 - `data/state/` stays as this computer's working copy. `.kitchen/state.json` in the idea's repository holds finished steps only, without sessions, accounts, errors or home paths.
 - After a merge in which both sides changed a proposal's code, its QA, UX, fixes and decision run again. Nobody has tested the mix.
 - A clean merge where one side only touched `housekeeping/` starts no agent.
-- The long research chain stays the default until [the test](docs/chain-test.md) has run.
+- The PM is asked before every agent. It gets no session of its own to resume: each turn starts from its notebook (`idea.pm`), so a restart, another account or another kitchen loses nothing.
+- The old fixed pipeline is now the recipe: it suggests the next step, and the PM agrees or changes the plan. That kept resume, commits and sharing as they were.
+- The PM can only read files, so it can answer while an agent works in the same folder.
+- A vital question frees the queue: the idea waits, and the next idea runs.
+- Doing a step again removes it and all that builds on it from the progress. `epoch` counts this, so that an older copy with more finished steps does not win.
+- The PM may choose the research chain. Without a choice, the long one stays the default until [the test](docs/chain-test.md) has run.
 
 ## What the first run taught us
 

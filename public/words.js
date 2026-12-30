@@ -2,6 +2,9 @@
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const one = (n) => String(Math.round(n * 10) / 10);
 
+export const MODELS = [['claude-fable-5-2', 'Fable 5.2'], ['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5']];
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 export const WINDOWS = { five_hour: { name: '5-hour usage', length: 5 * HOUR }, seven_day: { name: '7-day usage', length: 7 * DAY } };
 
 /** "3.5 of 5 hours left". After the reset the whole window is there again. */

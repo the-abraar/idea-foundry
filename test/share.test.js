@@ -27,7 +27,7 @@ function kitchen(cook) {
   return { root, engine, calls };
 }
 async function until(what, ok) {
-  for (let i = 0; i < 1500; i++) { if (ok()) return; await sleep(20); }
+  for (let i = 0; i < 4000; i++) { if (ok()) return; await sleep(20); }
   throw new Error(`timed out: ${what}`);
 }
 const settled = (engine, idea) => until(`${idea.status} ${idea.error}`, () => !['queued', 'running'].includes(idea.status) && !engine.running.size);

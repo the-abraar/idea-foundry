@@ -8,7 +8,8 @@ npm test         # under a minute, no network, no tokens
 ```
 
 The demo keeps its data in `.demo/`; delete that folder to start fresh. Words in an idea steer the fake agent: `HOPELESS` (no proposal
-survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit), `BUGGY` (QA never passes). They are in `test/fake-claude.js`. Sharing in
+survives), `CRASH` (an agent dies), `SLOW`, `LIMIT` (a usage limit), `BUGGY` (QA never passes). To make the fake PM do something, write it a message such as `PM{"next":{"go":"replan"}}`, or put a line `AT p1.build-1 {...}`
+in the idea. They are in `test/fake-claude.js`. Sharing in
 the demo uses a stand-in for GitHub inside `.demo/`, so nothing leaves your computer.
 
 ## Where things are
@@ -16,7 +17,10 @@ the demo uses a stand-in for GitHub inside `.demo/`, so nothing leaves your comp
 | File | What it does |
 |---|---|
 | `lib/roles.js` | What each agent is told, which files it must write, and the shape of its answer |
-| `lib/engine.js` | The order of the steps, retries, resume, usage limits, the queue |
+| `lib/engine.js` | The recipe (the usual order of the steps), retries, resume, usage limits, the queue |
+| `lib/manager.js` | The PM: what it is told, what it may answer, and its notebook, which is all the memory it has |
+| `lib/changes.js` | What the PM may change in the plan, and when that is refused |
+| `lib/desk.js` | When the PM is asked, how its orders are carried out, and what you send to it |
 | `lib/claude.js` | Starts one agent, and takes push and publish access away from it |
 | `lib/skills.js` | Downloads the skills |
 | `lib/tracon.js` | Reads from TRACON, if it is there |

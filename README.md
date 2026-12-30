@@ -4,8 +4,8 @@
 
 **Paste rough ideas. Get back tested products, or a clear reason not to build them.**
 
-A chain of AI agents argues each idea out, checks whether the money works, writes the PRD, builds it, tests it, and then a
-product manager agent says "go to market", "needs work" or "do not go on". Then it is yours.
+AI agents argue each idea out, check whether the money works, write the PRD, build it and test it. At the end one says "go to market",
+"needs work" or "do not go on". A PM runs the work, tells you what it decided, and you can talk to it at any time.
 
 ![The dashboard: ideas as rows, pipeline stages as columns. Sample data from demo mode.](docs/dashboard.png)
 
@@ -26,7 +26,8 @@ fill it in, because every agent reads it to learn who you are and what you can s
 
 ## Before you run it for real
 
-- **It uses a lot of tokens.** One idea is roughly 20 to 60 agent runs. The first ones we measured were $1.50 to $1.90 each at API
+- **It uses a lot of tokens.** One idea is roughly 20 to 60 agent runs, plus a short turn of the PM before each. The PM decides how many rounds there
+  are; at 80 runs (*Ask me after*) the idea stops and asks you. The first ones we measured were $1.50 to $1.90 each at API
   prices. Set *Most proposals per idea* to 1, or *Research* to short, to spend less. It waits by itself when your usage window is nearly full.
 - **The agents run on your computer** in Claude Code's auto permission mode, with your own settings and deny rules. They get no MCP
   servers, git push, GitHub login or npm token. That guards against accidents. It is not a sandbox, so use a separate user or a
@@ -34,23 +35,43 @@ fill it in, because every agent reads it to learn who you are and what you can s
 - **"Go to market" means ready to show a first customer.** No agent can prove that people want it.
 - **It is new.** The tests cover the pipeline with a fake agent. The first full run with real agents is still under way.
 
+## The PM and Housekeeping
+
+Every idea has a PM: a Claude session that is asked before each agent starts. It chooses the agent's model and effort, how many rounds of critique
+and testing there are, what is skipped or done again, and it can send agents of its own. It can read the idea's files and cannot change them.
+The *Housekeeping* page is where you and the PM meet:
+
+![The Housekeeping page. Sample data from demo mode.](docs/housekeeping.png)
+
+- **Questions for you**, by importance and urgency. Work stops only for the vital ones; for the others the PM says what it does meanwhile.
+- **What the PM says:** the status, what is running, what is decided only for now, and a log with one line for each thing that happened.
+- **Talk to the PM**, while agents work, afterwards, whenever. Ask why, ask for a change, or tell it how to work: it remembers rules, for this idea or
+  for all of them.
+- **Decisions.** Changed and removed ones stay, in grey. *Ask to change* starts a message about one.
+- **Your idea.** What you sent is fixed; you can only add. The PM then decides whether to stop the current agent, redo earlier work, or carry on.
+
+The code still guards a few things the PM cannot change: no "go to market" while QA or UX fails, QA and UX cannot be skipped, no push or
+publishing, and the limits you set. The PM has been tested with a fake agent only.
+
 ## What happens to an idea
+
+This is the recipe. The PM follows it unless the idea needs something else.
 
 | Stage | Agents | Output in `ideas/<idea>/` |
 |---|---|---|
 | Intake | none | Its own git repository. The first commit is `IDEA.md`, your words |
-| [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews | `forge/round-N/`; the proposals that survived, ranked. Often one, sometimes none, never more than the maximum you set |
-| or: short research | one researcher, one checker, in place of ProposalForge and Evidence. A setting; not yet compared with real agents, see [the test](docs/chain-test.md) | `forge/research/`, `forge/check.md` |
+| [ProposalForge](https://github.com/the-abraar/proposal-forge) | developer, critic, reviewer, defender; up to 3 reviews unless the PM wants more or fewer | `forge/round-N/`; the proposals that survived, ranked. Often one, sometimes none, never more than the maximum you set |
+| or: short research | one researcher, one checker, in place of ProposalForge and Evidence. The PM or you choose; not yet compared with real agents, see [the test](docs/chain-test.md) | `forge/research/`, `forge/check.md` |
 | Evidence | analyst, then a verifier (twice if it found errors) | `proposals/<rank>-<slug>/PROPOSAL.md`, `evidence/` |
 | Business case | [Hormozify](https://github.com/the-abraar/hormozify) | `HORMOZIFY.md`. "Not viable" stops here unless you press *Build it anyway* |
-| Product manager | three | `docs/`: market fit, competitors, brand, requirements, test cases, PRD, roadmap, to-do |
+| Product plan | three planners | `docs/`: market fit, competitors, brand, requirements, test cases, PRD, roadmap, to-do |
 | Build | one coder per task, at most 8 | `app/` with `check.sh` |
-| QA and UX | one of each per round, a coder fixes in between; up to 3 rounds | `qa/`, `ux/` |
-| Decision | product manager | `GTM_DECISION.md`, `HANDOFF.md`. "Go to market" is only possible when the last QA and UX round passed |
+| QA and UX | one of each per round, a coder fixes in between; up to 3 rounds unless the PM wants more or fewer | `qa/`, `ux/` |
+| Decision | one agent that built nothing | `GTM_DECISION.md`, `HANDOFF.md`. "Go to market" is only possible when the last QA and UX round passed |
 
 - Every agent is a new process, so none judges its own work. Every step is committed.
 - Ideas run one after another. You can switch to parallel in the dashboard.
-- Choose the Claude account (`~/.claude`, `~/.claude-NAME`) and the exact model in the dashboard. It shows which ones each agent used, and
+- Choose the Claude account (`~/.claude`, `~/.claude-NAME`) in the dashboard. The PM picks each agent's model, unless you fix one. It shows which ones each agent used, and
   each account has its own usage limit.
 - Close the lid whenever you like. Work stops while the computer sleeps and carries on when it wakes; an agent that was cut off starts its
   step again. After a reboot, run `npm start` and the queue continues.

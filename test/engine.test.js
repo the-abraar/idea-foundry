@@ -17,7 +17,7 @@ function setup() {
   return { root, engine: new Engine(root, { poll: 20, online: async () => true }), calls };
 }
 async function settled(engine, ...ideas) {
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 4000; i++) {
     if (ideas.every((x) => !['queued', 'running'].includes(x.status)) && !engine.running.size) return;
     await sleep(20);
   }
@@ -150,9 +150,10 @@ test('a closed lid or lost internet does not use up the attempts', async () => {
   let online = false;
   engine.online = async () => online;
   const idea = await engine.addIdea('CRASH HOPELESS');
-  await sleep(1500);
-  assert.equal(idea.status, 'running', 'waits while offline');
   const critics = () => calls().filter((c) => c.role === 'Critic').length;
+  for (let i = 0; i < 1000 && !critics(); i++) await sleep(20);
+  await sleep(1000);
+  assert.equal(idea.status, 'running', 'waits while offline');
   assert.equal(critics(), 1, 'and starts no agents meanwhile');
   engine.lastBeat -= 3_600_000; // asleep for an hour
   engine.beat();
