@@ -1,9 +1,9 @@
 # Flag
 
-- **Status:** cooking
-- **Who:** Momo
-- **Since (UTC):** 2026-12-30 09:39
-- **Working on:** the PM and the housekeeping page
+- **Status:** free
+- **Who:** -
+- **Since (UTC):** -
+- **Working on:** -
 
 ## How to use it
 
