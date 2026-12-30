@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -121,4 +121,38 @@ test('housekeeping through the page: write, add, answer; nothing that was sent c
   await until((i) => i.status === 'no_survivor');
   assert.ok(existsSync(join(root, 'ideas', id, 'additions/1.md')));
   assert.equal((await post('/api/settings', { pmModel: '--evil' })).status, 400);
+});
+
+test('the public address asks for the password, whatever the visitor claims to be', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kitchen-public-')), port = 5000 + (process.pid % 200), password = 'a-long-test-password';
+  mkdirSync(join(root, 'data'));
+  writeFileSync(join(root, 'data', 'public.json'), JSON.stringify({ host: 'k.example.ts.net', password, port }));
+  const k = await serve(t, { KITCHEN_ROOT: root });
+  const login = (text) => ({ authorization: `Basic ${Buffer.from(text).toString('base64')}` });
+  const ask = (headers, path = '/api/state', method = 'GET', body) => new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path, method, headers: { host: 'k.example.ts.net', ...headers } }, (res) => { res.resume(); resolve(res); }).on('error', reject).end(body);
+  });
+  const status = async (...a) => (await ask(...a)).statusCode;
+  const asked = await ask({});
+  assert.equal(asked.statusCode, 401);
+  assert.match(asked.headers['www-authenticate'], /^Basic /);
+  assert.equal(await status({}, '/'), 401, 'the page itself too');
+  for (const wrong of ['cook:wrong', 'cook:', '', password.slice(1)]) assert.equal(await status(login(wrong)), 401);
+  assert.equal(await status({ host: `localhost:${k.port}` }), 403, 'claiming to be localhost does not help');
+  assert.equal(await status({ host: `localhost:${port}`, ...login(`cook:${password}`) }), 403);
+  assert.equal(await status(login(`cook:${password}`)), 200);
+  const save = (origin) => status({ ...json, ...login(`cook:${password}`), origin }, '/api/settings', 'POST', '{"paused":true}');
+  assert.equal(await save('https://evil.example'), 403);
+  assert.equal(await save('https://k.example.ts.net'), 200);
+  assert.equal((await k.call('/api/state')).status, 200, 'localhost needs no password');
+  assert.equal((await k.call('/api/state', { headers: { host: 'k.example.ts.net', ...login(`cook:${password}`) } })).status, 403);
+});
+
+test('a short password keeps the public address closed', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kitchen-public-')), port = 5200 + (process.pid % 200);
+  mkdirSync(join(root, 'data'));
+  writeFileSync(join(root, 'data', 'public.json'), JSON.stringify({ host: 'k.example.ts.net', password: 'short', port }));
+  const k = await serve(t, { KITCHEN_ROOT: root });
+  assert.equal((await k.call('/api/state')).status, 200);
+  await assert.rejects(new Promise((resolve, reject) => { request({ host: '127.0.0.1', port }, resolve).on('error', reject).end(); }), /ECONNREFUSED/);
 });

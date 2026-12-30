@@ -55,7 +55,7 @@ Real agents are expensive: one idea is 20 to 60 agent runs. Use the fake agent f
 
 - Publish, deploy, spend money, contact people, or make a private repository public.
 - Force push, or rewrite commits that are already on GitHub.
-- Give pipeline agents push access or logins, or weaken `lib/claude.js` or the localhost checks in `server.js`.
+- Give pipeline agents push access or logins, or weaken `lib/claude.js` or the localhost and password checks in `server.js`.
 - Show text from agents without `esc` or `markdown`.
 - Weaken a test to make it pass.
 

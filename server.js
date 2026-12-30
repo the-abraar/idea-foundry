@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
@@ -198,14 +199,40 @@ async function api(req, url) {
   }
 }
 
-createServer(async (req, res) => {
+// ---- the public address (optional) ----
+// data/public.json: { "host": "name.example.ts.net", "password": "...", "port": 4648 }. A tunnel sends visitors to that port.
+// It is a port of its own because a visitor chooses the Host header: "localhost" there must not get around the password.
+function readPublic() {
+  const file = join(ROOT, 'data', 'public.json');
+  if (!existsSync(file)) return null;
+  try {
+    const { host, password, port = 4648 } = JSON.parse(readFileSync(file, 'utf8'));
+    if (typeof host !== 'string' || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host)) throw new Error('"host" must be a plain name such as name.example.ts.net');
+    // ponytail: no limit on wrong guesses, so the password has to be long; add a limit if short ones are ever wanted
+    if (typeof password !== 'string' || password.length < 16) throw new Error('"password" needs at least 16 characters');
+    if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === PORT) throw new Error(`"port" must be a free port other than ${PORT}`);
+    return { host, password, port };
+  } catch (e) { console.error(`The public address stays closed. data/public.json: ${e.message}`); return null; }
+}
+const digest = (text) => createHash('sha256').update(text).digest();
+/** Any user name will do: only the password counts. */
+function knows(password, header = '') {
+  const given = Buffer.from(header.replace(/^Basic /i, ''), 'base64').toString();
+  return timingSafeEqual(digest(given.slice(given.indexOf(':') + 1)), digest(password));
+}
+
+const handler = (hosts, origins, password) => async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, {
     'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'self'; frame-ancestors 'none'",
   }).end(body);
   try {
     // This server starts agents, so a web page you visit must not be able to talk to it.
-    if (!HOSTS.includes(req.headers.host) || (req.headers.origin && !HOSTS.includes(req.headers.origin.replace('http://', '')))) throw new Bad(403, 'Open this from localhost.');
+    if (!hosts.includes(req.headers.host) || (req.headers.origin && !origins.includes(req.headers.origin))) throw new Bad(403, password ? 'Wrong address.' : 'Open this from localhost.');
+    if (password && !knows(password, req.headers.authorization)) {
+      res.setHeader('www-authenticate', 'Basic realm="Idea Kitchen", charset="UTF-8"');
+      throw new Bad(401, 'This kitchen needs its password.');
+    }
     const url = new URL(req.url, `http://${HOSTS[0]}`);
     if (url.pathname.startsWith('/api/')) return send(200, 'application/json', JSON.stringify(await api(req, url)));
     const file = Object.hasOwn(STATIC, url.pathname) && STATIC[url.pathname];
@@ -216,7 +243,15 @@ createServer(async (req, res) => {
     if (!e.status) console.error(e);
     send(e.status ?? 500, 'application/json', JSON.stringify({ error: e.message }));
   }
-}).listen(PORT, '127.0.0.1', () => {
+};
+
+const open = readPublic();
+if (open) {
+  createServer(handler([open.host], [`https://${open.host}`], open.password))
+    .on('error', (e) => console.error(`The public address stays closed: ${e.message}`))
+    .listen(open.port, '127.0.0.1', () => console.log(`Public, with a password: https://${open.host} (send the tunnel to port ${open.port})`));
+}
+createServer(handler(HOSTS, HOSTS.map((h) => `http://${h}`))).listen(PORT, '127.0.0.1', () => {
   console.log(`Idea Kitchen: http://localhost:${PORT}`);
   engine.tick();
 });

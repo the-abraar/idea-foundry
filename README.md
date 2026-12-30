@@ -35,6 +35,23 @@ fill it in, because every agent reads it to learn who you are and what you can s
 - **"Go to market" means ready to show a first customer.** No agent can prove that people want it.
 - **It is new.** The tests cover the pipeline with a fake agent. The first full run with real agents is still under way.
 
+## Open it from anywhere
+
+The dashboard only answers on your own computer. To reach it from elsewhere, for free and at an address that stays the same, use
+[Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel). Visitors install nothing.
+
+1. Install Tailscale and sign in. Your address is your computer's name in Tailscale, such as `my-mac.tail1234.ts.net`. It becomes publicly
+   known, so rename the computer first if its name says too much.
+2. Make `data/public.json` with that address and a long random password (at least 16 characters), then restart the kitchen:
+
+   ```json
+   { "host": "my-mac.tail1234.ts.net", "password": "..." }
+   ```
+3. Run `tailscale funnel --bg 4648`. `tailscale funnel reset` closes it again.
+
+The browser asks for the password; any user name will do. **Whoever has it can start agents that run commands on your computer**, so give it
+only to people you would lend that computer to. Send the tunnel to port 4648, never to 4646: that one asks for no password.
+
 ## The PM and Housekeeping
 
 Every idea has a PM: a Claude session that is asked before each agent starts. It chooses the agent's model and effort, how many rounds of critique

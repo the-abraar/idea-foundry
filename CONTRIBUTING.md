@@ -28,7 +28,7 @@ the demo uses a stand-in for GitHub inside `.demo/`, so nothing leaves your comp
 | `lib/share.js` | Everything that talks to GitHub: the private repository, the flag, push and fetch |
 | `lib/housekeeping.js` | The notes for people in a shared idea |
 | `lib/git.js` | Commits |
-| `server.js` | The local API. Only answers to localhost |
+| `server.js` | The local API. Only answers to localhost, and with a password to the address in `data/public.json` on a port of its own |
 | `public/` | The dashboard: plain HTML, CSS and JavaScript, no build step |
 
 ## Good first contributions
